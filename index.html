@@ -34,8 +34,8 @@
     color-scheme:dark;
   }
   html,body{margin:0;height:100%;background:var(--desk);overflow:hidden}
-  canvas{position:absolute;inset:0;margin:auto;display:block;border-radius:8px;
-    box-shadow:0 1px 2px var(--shadow-1),0 12px 32px var(--shadow-2)}
+  /* Zeichenfläche füllt das ganze Fenster; das 16:9-Spielfeld liegt zentriert darin, das Karopapier läuft bis an den Rand */
+  canvas{position:absolute;inset:0;display:block}
   #menu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--scrim);
     font-family:var(--ui);color:var(--ink);z-index:5;padding:16px;box-sizing:border-box}
   #menu[hidden],#menu [hidden]{display:none}
@@ -164,12 +164,17 @@
 const W = 1280, H = 720, G = 4, CELL = 92, BOARD = G * CELL;
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 let scale = 1, dpr = 1;
+// VX/VY: Versatz des 16:9-Spielfelds im Fenster (CSS-Pixel). Die Fläche daneben ist Teil des Blatts, keine schwarzen Ränder.
+let VX = 0, VY = 0;
 function resize() {
   dpr = window.devicePixelRatio || 1;
   scale = Math.min(innerWidth / W, innerHeight / H);
-  cv.style.width = W * scale + 'px'; cv.style.height = H * scale + 'px';
-  cv.width = Math.round(W * scale * dpr); cv.height = Math.round(H * scale * dpr);
+  VX = (innerWidth - W * scale) / 2; VY = (innerHeight - H * scale) / 2;
+  cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px';
+  cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr);
 }
+// Das ganze Fenster in Spielkoordinaten (für Hintergrund und Schleier bis an den Rand)
+const view = () => ({ x: -VX / scale, y: -VY / scale, w: cv.width / dpr / scale, h: cv.height / dpr / scale });
 addEventListener('resize', resize); resize();
 
 // ---- Farben: Hell (Papier) und Dunkel (Tafel). Die Wahl gilt für alle Spiele (localStorage 'spiele-theme'). ----
@@ -721,7 +726,7 @@ function mouseOwner() {
   if (mode === 'bot') return players[0] || null;
   return players[mouseSide] || null;
 }
-function canvasPos(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / scale, (e.clientY - r.top) / scale]; }
+function canvasPos(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left - VX) / scale, (e.clientY - r.top - VY) / scale]; }
 function hitTest(x, y) {
   for (const c of chrome) if (x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h) return { kind: 'chrome', code: c.code };
   for (let side = 0; side < 2; side++) {
@@ -938,10 +943,11 @@ function drawCell(x, y, s, color, ink, alpha = 1, grow = 0) {
 function drawPiece(p, x, y, s, color, ink, alpha = 1) { for (const [cx, cy] of p.cells) drawCell(x + cx * s, y + cy * s, s, color, ink, alpha); }
 
 function drawBackground() {
-  ctx.fillStyle = SHEET; ctx.fillRect(0, 0, W, H);
+  const v = view(), x1 = v.x + v.w, y1 = v.y + v.h;
+  ctx.fillStyle = SHEET; ctx.fillRect(v.x, v.y, v.w, v.h);
   ctx.strokeStyle = TH.grid; ctx.lineWidth = 1; ctx.beginPath();
-  for (let x = 0.5; x < W; x += 23) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
-  for (let y = 0.5; y < H; y += 23) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
+  for (let x = Math.floor(v.x / 23) * 23 + 0.5; x < x1; x += 23) { ctx.moveTo(x, v.y); ctx.lineTo(x, y1); }
+  for (let y = Math.floor(v.y / 23) * 23 + 0.5; y < y1; y += 23) { ctx.moveTo(v.x, y); ctx.lineTo(x1, y); }
   ctx.stroke();
 }
 function drawHeader() {
@@ -1099,11 +1105,11 @@ function drawOverlay() {
   } else if (state === 'count') {
     const n = Math.ceil(stateT / 0.8);
     const k = (stateT / 0.8) % 1;
-    ctx.fillStyle = `rgba(${TH.veil},0.55)`; ctx.fillRect(0, 0, W, H);
+    { const v = view(); ctx.fillStyle = `rgba(${TH.veil},0.55)`; ctx.fillRect(v.x, v.y, v.w, v.h); }
     text(n > 0 ? String(n) : 'Los!', W / 2, H / 2, 110 + k * 30, INK, MARKER);
     if (arenaIdx >= 0) text(ARENAS[arenaIdx].name, W / 2, H / 2 + 90, 24, TEXT2);
   } else if ((state === 'roundEnd' || state === 'matchEnd') && winner) {
-    ctx.fillStyle = `rgba(${TH.veil},0.78)`; ctx.fillRect(0, 0, W, H);
+    { const v = view(); ctx.fillStyle = `rgba(${TH.veil},0.78)`; ctx.fillRect(v.x, v.y, v.w, v.h); }
     const big = state === 'matchEnd';
     text(winLine(big), W / 2, H / 2 - 30, big ? 72 : 54, winner.color, MARKER);
     text(`${players[0].wins} : ${players[1].wins}`, W / 2, H / 2 + 40, 34, INK, MONO, 'center', 500);
@@ -1111,7 +1117,7 @@ function drawOverlay() {
   }
 }
 function draw() {
-  ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+  ctx.setTransform(scale * dpr, 0, 0, scale * dpr, VX * dpr, VY * dpr);
   drawBackground();
   if (!players.length) { drawOverlay(); drawChrome(); return; }
   drawHeader();
