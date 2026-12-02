@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Formklau</title>
+<script>
+  // Hell/Dunkel gilt für alle Spiele: gemeinsame Wahl in localStorage 'spiele-theme', sonst System
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem('spiele-theme') || localStorage.getItem('rikoschett-theme'); } catch (e) {}
+    if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', t);
+  })();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500&family=Kalam:wght@400;700&family=Permanent+Marker&display=swap" rel="stylesheet">
 <style>
@@ -12,16 +21,26 @@
     --ink:#1f1b16; --ink-2:#36302a; --text-2:#5e554a; --muted:#7b7266;
     --line:rgba(31,27,22,.12); --line-strong:rgba(31,27,22,.24);
     --p1:#1f6f86; --p2:#d0553a; --ease:cubic-bezier(.22,1,.36,1);
+    --scrim:rgba(228,220,205,.72); --hover:rgba(31,27,22,.05); --shadow-1:rgba(31,27,22,.06); --shadow-2:rgba(31,27,22,.12);
+    color-scheme:light;
     --ui:'Kalam',system-ui,sans-serif; --marker:'Permanent Marker','Kalam',cursive; --mono:'JetBrains Mono',ui-monospace,monospace;
+  }
+  /* Dunkel: Tafel und Kreide, wie in Rikoschett */
+  :root[data-theme="dark"]{
+    --desk:#111312; --paper:#1a1d1b; --sheet:#222624;
+    --ink:#ece9e1; --ink-2:#ffffff; --text-2:#aeaa9f; --muted:#959186;
+    --line:rgba(236,233,225,.10); --line-strong:rgba(236,233,225,.22); --p1:#4fb3cf; --p2:#f07a5c;
+    --scrim:rgba(17,19,18,.72); --hover:rgba(236,233,225,.06); --shadow-1:rgba(0,0,0,.30); --shadow-2:rgba(0,0,0,.45);
+    color-scheme:dark;
   }
   html,body{margin:0;height:100%;background:var(--desk);overflow:hidden}
   canvas{position:absolute;inset:0;margin:auto;display:block;border-radius:8px;
-    box-shadow:0 1px 2px rgba(31,27,22,.06),0 12px 32px rgba(31,27,22,.10)}
-  #menu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(228,220,205,.72);
+    box-shadow:0 1px 2px var(--shadow-1),0 12px 32px var(--shadow-2)}
+  #menu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--scrim);
     font-family:var(--ui);color:var(--ink);z-index:5;padding:16px;box-sizing:border-box}
   #menu[hidden],#menu [hidden]{display:none}
   .card{width:min(560px,100%);background:var(--sheet);border:1px solid var(--line);border-radius:12px;padding:32px;
-    box-shadow:0 1px 2px rgba(31,27,22,.06),0 12px 32px rgba(31,27,22,.12);box-sizing:border-box;
+    box-shadow:0 1px 2px var(--shadow-1),0 12px 32px var(--shadow-2);box-sizing:border-box;
     animation:enter .32s var(--ease) both;max-height:100%;overflow:auto}
   @keyframes enter{from{opacity:0;transform:translateY(8px)}}
   .card h2{margin:0 0 8px;font:400 36px/44px var(--marker)}
@@ -33,14 +52,17 @@
   .card button:active{transform:scale(.98)}
   .card button:focus-visible,.card input:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
   .card button.secondary{background:transparent;color:var(--ink);border-color:var(--line-strong)}
-  .card button.secondary:hover{background:rgba(31,27,22,.05)}
+  .card button.secondary:hover{background:var(--hover)}
   .card button.ghost{width:auto;height:32px;padding:0 4px;margin-top:16px;background:transparent;border-color:transparent;
     color:var(--text-2);font:400 16px var(--ui);display:inline-flex;align-items:center;gap:8px}
   .card button.ghost:hover{color:var(--ink);background:transparent}
-  .card a.home{display:inline-flex;align-items:center;gap:6px;margin:-12px 0 8px -4px;padding:2px 4px;border-radius:6px;
+  .card .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:-12px -4px 8px}
+  .card .topbar button.ghost{margin:0;height:28px;font-weight:700}
+  .card a.home{display:inline-flex;align-items:center;gap:6px;padding:2px 4px;border-radius:6px;
     font:400 16px/24px var(--ui);color:var(--text-2);text-decoration:none;transition:color .15s var(--ease)}
   .card a.home:hover{color:var(--ink)}
   .card a.home:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
+  #lobby a.home{margin:-12px 0 8px -4px}
   .stack{display:flex;flex-direction:column;gap:8px}
   .row{display:flex;gap:8px}
   .row button{width:auto}
@@ -71,7 +93,10 @@
 <canvas id="c"></canvas>
 <div id="menu">
   <div class="card" id="menuMain">
-    <a class="home" href="../rikoschett/spiele.html">‹ Alle Spiele</a>
+    <div class="topbar">
+      <a class="home" href="../rikoschett/spiele.html">‹ Alle Spiele</a>
+      <button class="ghost theme-btn" type="button">Dunkel</button>
+    </div>
     <h2>Formklau</h2>
     <p>Fülle dein 4×4-Feld als Erster – mit Quadrat, Linie, L und T. Beide bedienen sich aus <b>demselben Pool</b> in der Mitte:
       Schnapp dir, was du brauchst, oder was dein Gegner gerade braucht. Mit <b>Klauen</b> nimmst du ihm die Form direkt aus der Hand.
@@ -102,6 +127,7 @@
       über dessen Feld sie zuletzt war.</p>
   </div>
   <div class="card" id="lobby" hidden>
+    <a class="home" href="../rikoschett/spiele.html">‹ Alle Spiele</a>
     <h2>Online spielen</h2>
     <div id="lobbyMain">
       <button id="btnHost">Spiel erstellen</button>
@@ -138,14 +164,58 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 
-const PAPER = '#f3eee3', SHEET = '#fbf8f1', INK = '#1f1b16', TEXT2 = '#5e554a', MUTED = '#7b7266';
-const LINE = 'rgba(31,27,22,0.12)', BAD = '#c8372d';
-const NEUTRAL = { c: '#8a8178', ink: '#5e554a' }; // Formen im gemeinsamen Pool gehören noch niemandem
+// ---- Farben: Hell (Papier) und Dunkel (Tafel). Die Wahl gilt für alle Spiele (localStorage 'spiele-theme'). ----
+// neutral: Formen im gemeinsamen Pool gehören noch niemandem; shade/veil: RGB für Schatten und Schleier
+const THEMES = {
+  light: {
+    paper: '#f3eee3', sheet: '#fbf8f1', ink: '#1f1b16', text2: '#5e554a', muted: '#7b7266', line: 'rgba(31,27,22,0.12)', bad: '#c8372d',
+    shade: '31,27,22', veil: '251,248,241', cellBg: '#fffdf8', grid: 'rgba(31,111,134,0.07)', gloss: 'rgba(255,255,255,0.2)',
+    neutral: { c: '#8a8178', ink: '#5e554a' },
+    p: [{ c: '#1f6f86', ink: '#14505f', rgb: '31,111,134' }, { c: '#d0553a', ink: '#9a3a25', rgb: '208,85,58' }],
+  },
+  dark: {
+    paper: '#1a1d1b', sheet: '#222624', ink: '#ece9e1', text2: '#aeaa9f', muted: '#959186', line: 'rgba(236,233,225,0.10)', bad: '#ef6b5e',
+    shade: '236,233,225', veil: '34,38,36', cellBg: '#2a2e2c', grid: 'rgba(79,179,207,0.07)', gloss: 'rgba(255,255,255,0.12)',
+    neutral: { c: '#7d796f', ink: '#c3bfb4' },
+    p: [{ c: '#4fb3cf', ink: '#b3e1ee', rgb: '79,179,207' }, { c: '#f07a5c', ink: '#fbc3b4', rgb: '240,122,92' }],
+  },
+};
+let TH = null, themeName = 'light', PAPER, SHEET, INK, TEXT2, MUTED, LINE, BAD, NEUTRAL, COLORS;
+function applyTheme(name) {
+  const old = TH;
+  themeName = name === 'dark' ? 'dark' : 'light'; TH = THEMES[themeName];
+  ({ paper: PAPER, sheet: SHEET, ink: INK, text2: TEXT2, muted: MUTED, line: LINE, bad: BAD, neutral: NEUTRAL, p: COLORS } = TH);
+  document.documentElement.dataset.theme = themeName;
+  document.querySelectorAll('.theme-btn').forEach(b => { b.textContent = themeName === 'dark' ? 'Hell' : 'Dunkel'; });
+  if (!old || old === TH) return;
+  // laufendes Spiel umfärben: Spieler, fliegende Formen, Partikel, Schriftzüge
+  const map = new Map();
+  old.p.forEach((q, i) => { map.set(q.c, TH.p[i].c); map.set(q.ink, TH.p[i].ink); });
+  const re = c => map.get(c) || c;
+  for (const pl of players) { const q = TH.p[pl.i]; pl.color = q.c; pl.ink = q.ink; pl.rgb = q.rgb; }
+  for (const f of flyers) { f.c = re(f.c); f.ink = re(f.ink); }
+  for (const q of particles) q.c = re(q.c);
+  for (const f of floats) f.c = re(f.c);
+}
+const darkQuery = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+function storedTheme() {
+  let t = null;
+  try { t = localStorage.getItem('spiele-theme') || localStorage.getItem('rikoschett-theme'); } catch (e) {}
+  return t === 'dark' || t === 'light' ? t : null;
+}
+const preferredTheme = () => storedTheme() || (darkQuery && darkQuery.matches ? 'dark' : 'light');
+function toggleTheme() {
+  const next = themeName === 'dark' ? 'light' : 'dark';
+  try { localStorage.setItem('spiele-theme', next); } catch (e) {}
+  applyTheme(next);
+}
+applyTheme(preferredTheme());
+document.querySelectorAll('.theme-btn').forEach(b => { b.onclick = toggleTheme; });
+// in einem anderen Spiel umgeschaltet (anderer Tab, oder per Zurück-Taste wiederhergestellte Seite)
+addEventListener('storage', e => { if (e.key === 'spiele-theme') applyTheme(preferredTheme()); });
+addEventListener('pageshow', () => { if (preferredTheme() !== themeName) applyTheme(preferredTheme()); });
+if (darkQuery && darkQuery.addEventListener) darkQuery.addEventListener('change', () => { if (!storedTheme()) applyTheme(preferredTheme()); });
 const UI = "'Kalam',system-ui,sans-serif", MARKER = "'Permanent Marker','Kalam',cursive", MONO = "'JetBrains Mono',ui-monospace,monospace";
-const COLORS = [
-  { c: '#1f6f86', ink: '#14505f', rgb: '31,111,134' },
-  { c: '#d0553a', ink: '#9a3a25', rgb: '208,85,58' },
-];
 
 // ---- Tuning ----
 const POOL_N = 4;          // Plätze im gemeinsamen Pool
@@ -629,6 +699,7 @@ function mouseOwner() {
 }
 function canvasPos(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / scale, (e.clientY - r.top) / scale]; }
 function hitTest(x, y) {
+  for (const c of chrome) if (x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h) return { kind: 'chrome', code: c.code };
   for (let side = 0; side < 2; side++) {
     const bx = BX[side];
     if (x >= bx && x < bx + BOARD && y >= BOARD_Y && y < BOARD_Y + BOARD)
@@ -661,7 +732,7 @@ cv.addEventListener('mousemove', e => {
   if (!net && mode !== 'bot' && (h.kind === 'board' || h.kind === 'steal')) mouseSide = h.side;
   const pl = state === 'play' ? hitPlayer(h) : null;
   if (pl && h.kind === 'board') aimAt(pl, h);
-  cv.style.cursor = drag ? 'grabbing'
+  cv.style.cursor = drag ? 'grabbing' : h.kind === 'chrome' ? 'pointer'
     : pl && ((h.kind === 'slot' && pool[h.i] && pool[h.i].p) || (h.kind === 'steal' && pl.stealCd <= 0) || (h.kind === 'reset' && pl.filled > 0)) ? 'pointer'
     : state === 'matchEnd' && stateT <= 1.6 ? 'pointer' : 'default';
 });
@@ -669,6 +740,7 @@ cv.addEventListener('mouseleave', () => { hover = null; });
 cv.addEventListener('mousedown', e => {
   initAudio();
   const [x, y] = canvasPos(e), h = hitTest(x, y);
+  if (h.kind === 'chrome') { if (e.button === 0) { if (h.code === 'home') goHome(); else toggleTheme(); } return; }
   if (state === 'matchEnd' && stateT <= 1.6 && e.button === 0) { rematch(); return; }
   if (state !== 'play') return;
   if (e.button === 2) {
@@ -835,7 +907,7 @@ function drawCell(x, y, s, color, ink, alpha = 1, grow = 0) {
   rr(x + pad, y + pad, s - pad * 2, s - pad * 2, s * 0.12);
   ctx.fillStyle = color; ctx.fill();
   ctx.lineWidth = Math.max(1, s * 0.035); ctx.strokeStyle = ink; ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.2)';
+  ctx.fillStyle = TH.gloss;
   rr(x + s * 0.18, y + s * 0.16, s * 0.64, s * 0.18, s * 0.08); ctx.fill();
   ctx.globalAlpha = 1;
 }
@@ -843,7 +915,7 @@ function drawPiece(p, x, y, s, color, ink, alpha = 1) { for (const [cx, cy] of p
 
 function drawBackground() {
   ctx.fillStyle = SHEET; ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = 'rgba(31,111,134,0.07)'; ctx.lineWidth = 1; ctx.beginPath();
+  ctx.strokeStyle = TH.grid; ctx.lineWidth = 1; ctx.beginPath();
   for (let x = 0.5; x < W; x += 23) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
   for (let y = 0.5; y < H; y += 23) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
   ctx.stroke();
@@ -861,7 +933,7 @@ function drawHeader() {
       if (k < pl.wins) { ctx.fillStyle = pl.color; ctx.fill(); }
     }
     const f = pl.open ? pl.filled / pl.open : 0;
-    rr(x0, 108, BOARD, 12, 6); ctx.fillStyle = 'rgba(31,27,22,0.08)'; ctx.fill();
+    rr(x0, 108, BOARD, 12, 6); ctx.fillStyle = `rgba(${TH.shade},0.08)`; ctx.fill();
     if (f > 0) { rr(right ? x0 + BOARD * (1 - f) : x0, 108, Math.max(12, BOARD * f), 12, 6); ctx.fillStyle = pl.color; ctx.fill(); }
     text(`${Math.round(f * 100)} %`, right ? x0 + BOARD : x0, 140, 15, TEXT2, MONO, right ? 'right' : 'left', 500);
     text(`${pl.filled} / ${pl.open} Kästchen`, right ? x0 : x0 + BOARD, 140, 15, MUTED, MONO, right ? 'left' : 'right', 500);
@@ -880,7 +952,7 @@ function drawStealMeter(pl) {
     text('Klauen bereit',  x + METER_W / 2, y + 11, 16, pl.color, UI, 'center', 700);
   } else {
     text('Klauen',  x + METER_W / 2, y + 2, 14, MUTED);
-    rr(x + 10, y + 16, METER_W - 20, 7, 3.5); ctx.fillStyle = 'rgba(31,27,22,0.08)'; ctx.fill();
+    rr(x + 10, y + 16, METER_W - 20, 7, 3.5); ctx.fillStyle = `rgba(${TH.shade},0.08)`; ctx.fill();
     rr(x + 10, y + 16, Math.max(7, (METER_W - 20) * clamp(f, 0, 1)), 7, 3.5); ctx.fillStyle = `rgba(${pl.rgb},0.55)`; ctx.fill();
   }
 }
@@ -889,8 +961,8 @@ function drawPoolTimer() {
   if (state !== 'play') return;
   const x = POOL_X[0], y = BOARD_Y + 2 * CARD + CARD_GAP + 12, w = 2 * CARD + CARD_GAP;
   const f = clamp(poolT / POOL_REFRESH, 0, 1);
-  rr(x, y, w, 6, 3); ctx.fillStyle = 'rgba(31,27,22,0.08)'; ctx.fill();
-  rr(x, y, Math.max(6, w * f), 6, 3); ctx.fillStyle = poolT < 1 ? 'rgba(200,55,45,0.6)' : 'rgba(31,27,22,0.32)'; ctx.fill();
+  rr(x, y, w, 6, 3); ctx.fillStyle = `rgba(${TH.shade},0.08)`; ctx.fill();
+  rr(x, y, Math.max(6, w * f), 6, 3); ctx.fillStyle = poolT < 1 ? 'rgba(200,55,45,0.6)' : `rgba(${TH.shade},0.32)`; ctx.fill();
 }
 // Knopf „Feld leeren“ unter jedem Feld. Beim Bot und beim Online-Gegner nur zum Zuschauen.
 // Leuchtet kurz auf, wenn er gedrückt wurde.
@@ -899,7 +971,7 @@ function drawResetButton(pl) {
   const [x, y] = resetPos(pl.i), on = pl.filled > 0, hov = on && canControl(pl) && hoveredKind('reset', undefined, pl.i);
   const flash = pl.resetFlash > 0 ? pl.resetFlash / 0.45 : 0;
   rr(x, y, RESET_W, RESET_H, 8);
-  ctx.fillStyle = flash ? `rgba(${pl.rgb},${0.15 + flash * 0.45})` : hov ? `rgba(${pl.rgb},0.14)` : '#fffdf8'; ctx.fill();
+  ctx.fillStyle = flash ? `rgba(${pl.rgb},${0.15 + flash * 0.45})` : hov ? `rgba(${pl.rgb},0.14)` : TH.cellBg; ctx.fill();
   ctx.lineWidth = 1.5; ctx.strokeStyle = on || flash ? pl.color : LINE; ctx.stroke();
   text('↺ Feld leeren', x + RESET_W / 2, y + RESET_H / 2 + 1, 16, on || flash ? pl.ink : MUTED, UI, 'center', 700);
 }
@@ -909,7 +981,7 @@ function drawPool() {
     const [x, y] = cardPos(i);
     const hov = hoveredKind('slot', i) && canControl(owner);
     rr(x, y, CARD, CARD, 12);
-    ctx.fillStyle = s.p ? '#fffdf8' : 'rgba(31,27,22,0.03)'; ctx.fill();
+    ctx.fillStyle = s.p ? TH.cellBg : `rgba(${TH.shade},0.03)`; ctx.fill();
     ctx.lineWidth = hov ? 2.5 : 1; ctx.strokeStyle = hov ? owner.color : LINE;
     if (!s.p) ctx.setLineDash([6, 6]);
     ctx.stroke(); ctx.setLineDash([]);
@@ -928,13 +1000,13 @@ function drawBoard(pl) {
   const sx = pl.shake > 0 ? Math.sin(time * 70) * pl.shake * 14 : 0;
   const ox = BX[pl.i] + sx, oy = BOARD_Y;
   rr(ox - 8, oy - 8, BOARD + 16, BOARD + 16, 12);
-  ctx.fillStyle = 'rgba(31,27,22,0.035)'; ctx.fill();
+  ctx.fillStyle = `rgba(${TH.shade},0.035)`; ctx.fill();
   for (let y = 0; y < G; y++) for (let x = 0; x < G; x++) {
     const v = pl.board[y * G + x], px = ox + x * CELL, py = oy + y * CELL;
     if (v === -1 || v === undefined) continue;
     if (v === 0) {
-      ctx.fillStyle = '#fffdf8'; ctx.fillRect(px + 1, py + 1, CELL - 2, CELL - 2);
-      ctx.strokeStyle = 'rgba(31,27,22,0.14)'; ctx.lineWidth = 1; ctx.strokeRect(px + 1.5, py + 1.5, CELL - 3, CELL - 3);
+      ctx.fillStyle = TH.cellBg; ctx.fillRect(px + 1, py + 1, CELL - 2, CELL - 2);
+      ctx.strokeStyle = `rgba(${TH.shade},0.14)`; ctx.lineWidth = 1; ctx.strokeRect(px + 1.5, py + 1.5, CELL - 3, CELL - 3);
     } else drawCell(px, py, CELL, pl.color, pl.ink, 1, pl.pop[y * G + x]);
   }
   if (state !== 'play') return;
@@ -982,17 +1054,33 @@ function winLine(big) {
   if (big) return du ? 'Du gewinnst!' : `${winner.name} gewinnt!`;
   return du ? 'Du holst die Runde' : `${winner.name} holt die Runde`;
 }
+// Kopfzeile im Spielfeld: links zurück zur Spieleauswahl, rechts Hell/Dunkel
+let chrome = [];
+const HOME_URL = '../rikoschett/spiele.html';
+function drawChrome() {
+  chrome = [];
+  if (state === 'menu') return; // im Menü stehen beide Links auf der Karte
+  const item = (label, x, align, code) => {
+    ctx.font = `700 16px ${UI}`;
+    const w = ctx.measureText(label).width, x0 = align === 'left' ? x : x - w, hot = hover && hover.kind === 'chrome' && hover.code === code;
+    text(label, x, 34, 16, hot ? INK : TEXT2, UI, align, 700);
+    chrome.push({ code, x: x0 - 8, y: 16, w: w + 16, h: 36 });
+  };
+  item('‹ Alle Spiele', 24, 'left', 'home');
+  item(themeName === 'dark' ? 'Hell' : 'Dunkel', W - 24, 'right', 'theme');
+}
+function goHome() { if (net) leaveOnline(''); location.href = HOME_URL; }
 function drawOverlay() {
   if (isClient() && !net.gotSnap) {
     text('Warte auf den Host…', W / 2, H / 2, 32, TEXT2);
   } else if (state === 'count') {
     const n = Math.ceil(stateT / 0.8);
     const k = (stateT / 0.8) % 1;
-    ctx.fillStyle = 'rgba(251,248,241,0.55)'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = `rgba(${TH.veil},0.55)`; ctx.fillRect(0, 0, W, H);
     text(n > 0 ? String(n) : 'Los!', W / 2, H / 2, 110 + k * 30, INK, MARKER);
     if (arenaIdx >= 0) text(ARENAS[arenaIdx].name, W / 2, H / 2 + 90, 24, TEXT2);
   } else if ((state === 'roundEnd' || state === 'matchEnd') && winner) {
-    ctx.fillStyle = 'rgba(251,248,241,0.78)'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = `rgba(${TH.veil},0.78)`; ctx.fillRect(0, 0, W, H);
     const big = state === 'matchEnd';
     text(winLine(big), W / 2, H / 2 - 30, big ? 72 : 54, winner.color, MARKER);
     text(`${players[0].wins} : ${players[1].wins}`, W / 2, H / 2 + 40, 34, INK, MONO, 'center', 500);
@@ -1002,7 +1090,7 @@ function drawOverlay() {
 function draw() {
   ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
   drawBackground();
-  if (!players.length) { drawOverlay(); return; }
+  if (!players.length) { drawOverlay(); drawChrome(); return; }
   drawHeader();
   for (const pl of players) drawStealMeter(pl);
   drawPool();
@@ -1026,6 +1114,7 @@ function draw() {
   ctx.globalAlpha = 1;
   drawDrag();
   drawOverlay();
+  drawChrome();
 }
 
 // ================== Online (PeerJS / WebRTC) ==================
