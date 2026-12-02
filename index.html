@@ -637,6 +637,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape') { if (net) leaveOnline(''); else showMenu(); return; }
   if (GAME_CODES.has(e.code)) e.preventDefault();
   if (state === 'matchEnd' && stateT <= 1.6 && (e.code === 'Space' || e.code === 'Enter') && !e.repeat) { rematch(); return; }
+  if (state === 'matchEnd' && stateT <= 1.6 && e.code === 'KeyL' && net && net.connected) { toLobby(); return; }
   if (state !== 'play' || e.repeat) return;
   // Online steuert jeder sein eigenes Feld mit beiden Belegungen
   const targets = net ? [[players[myIdx()], KEYS[0]], [players[myIdx()], KEYS[1]]]
@@ -706,7 +707,7 @@ cv.addEventListener('mouseleave', () => { hover = null; });
 cv.addEventListener('mousedown', e => {
   initAudio();
   const [x, y] = canvasPos(e), h = hitTest(x, y);
-  if (h.kind === 'chrome') { if (e.button === 0) { if (h.code === 'home') goHome(); } return; }
+  if (h.kind === 'chrome') { if (e.button === 0) { if (h.code === 'home') goHome(); else if (h.code === 'lobby') toLobby(); } return; }
   if (state === 'matchEnd' && stateT <= 1.6 && e.button === 0) { rematch(); return; }
   if (state !== 'play') return;
   if (e.button === 2) {
@@ -1021,6 +1022,24 @@ function drawChrome() {
     chrome.push({ code, x: x0 - 8, y: 16, w: w + 16, h: 36 });
   };
   item('‹ Alle Spiele', 24, 'left', 'home');
+  // online nach dem Match: weiterspielen (Klick, Leertaste) oder zusammen zurück in die Lobby
+  if (state === 'matchEnd' && stateT <= 1.6 && net && net.connected && !net.toLobby) {
+    const label = 'Zur Lobby (L)', hot = hover && hover.kind === 'chrome' && hover.code === 'lobby';
+    ctx.font = `700 20px ${UI}`;
+    const w = ctx.measureText(label).width + 40, x0 = W / 2 - w / 2, y0 = H / 2 + 132;
+    ctx.fillStyle = hot ? INK : 'transparent'; ctx.strokeStyle = INK; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(x0, y0, w, 44, 10); ctx.fill(); ctx.stroke();
+    text(label, W / 2, y0 + 23, 20, hot ? SHEET : INK, UI, 'center', 700);
+    chrome.push({ code: 'lobby', x: x0, y: y0, w, h: 44 });
+  }
+}
+// Zurück in die Lobby (nach dem Match): beide gehen hin; der Gastgeber öffnet sie unter dem Spiel-Code, der Freund tritt dort bei
+function toLobby(fromFriend = false) {
+  if (!net || net.toLobby || !net.connected) return;
+  net.toLobby = true;
+  if (!fromFriend) netSend({ t: 'lobby' });
+  const href = new URL(HOME_URL + '?' + (net.role === 'host' ? 'lobbyhost=' : 'lobby=') + net.code, location.href).href;
+  setTimeout(() => { location.href = href; }, fromFriend ? 0 : 250); // kurz warten, damit die Nachricht noch rausgeht
 }
 function goHome() { if (net) leaveOnline(''); location.href = HOME_URL; }
 function drawOverlay() {
@@ -1106,8 +1125,8 @@ function netSend(m) {
 function genCode() { let s = ''; for (let i = 0; i < 5; i++) s += CODE_CHARS[Math.random() * CODE_CHARS.length | 0]; return s; }
 function wireConn(c) {
   c.on('data', onNetData);
-  c.on('close', () => { if (net && net.conn === c) leaveOnline('Die Verbindung zu deinem Freund wurde getrennt.'); });
-  c.on('error', () => { if (net && net.conn === c) leaveOnline('Verbindungsfehler – Spiel beendet.'); });
+  c.on('close', () => { if (net && net.conn === c && !net.toLobby) leaveOnline('Die Verbindung zu deinem Freund wurde getrennt.'); });
+  c.on('error', () => { if (net && net.conn === c && !net.toLobby) leaveOnline('Verbindungsfehler – Spiel beendet.'); });
 }
 function enterOnlineGame() {
   initAudio();
@@ -1184,7 +1203,8 @@ function onNetData(m) {
   switch (m.t) {
     case 'ping': netSend({ t: 'pong', ts: m.ts }); break;
     case 'pong': { const d = performance.now() - (+m.ts || 0); net.ping = net.ping ? net.ping * 0.7 + d * 0.3 : d; break; }
-    case 'bye': leaveOnline('Dein Freund hat das Spiel verlassen.'); break;
+    case 'bye': if (!net.toLobby) leaveOnline('Dein Freund hat das Spiel verlassen.'); break;
+    case 'lobby': if (net.connected && state === 'matchEnd') toLobby(true); break;
     // Host empfängt
     case 'a': {
       if (net.role !== 'host') break;
