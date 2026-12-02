@@ -692,7 +692,7 @@ function aimAt(pl, h) {
   lastAim = key;
   doAction(pl, ['to', h.cx, h.cy]);
 }
-function rematch() { if (isClient()) netSend({ t: 'rematch' }); else startMatch(mode); }
+function rematch() { if (net && net.toLobby) return; if (isClient()) netSend({ t: 'rematch' }); else startMatch(mode); }
 cv.addEventListener('mousemove', e => {
   const [x, y] = canvasPos(e), h = hitTest(x, y);
   hover = h; mouse = [x, y];
@@ -1204,7 +1204,7 @@ function onNetData(m) {
     case 'ping': netSend({ t: 'pong', ts: m.ts }); break;
     case 'pong': { const d = performance.now() - (+m.ts || 0); net.ping = net.ping ? net.ping * 0.7 + d * 0.3 : d; break; }
     case 'bye': if (!net.toLobby) leaveOnline('Dein Freund hat das Spiel verlassen.'); break;
-    case 'lobby': if (net.connected && state === 'matchEnd') toLobby(true); break;
+    case 'lobby': if (net.connected) toLobby(true); break; // immer folgen: der Freund ist schon auf dem Weg in die Lobby
     // Host empfängt
     case 'a': {
       if (net.role !== 'host') break;
