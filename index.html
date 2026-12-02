@@ -85,6 +85,15 @@
   .keys h3{margin:0 0 4px;font:700 16px/22px var(--ui)}
   .keys .k1 h3{color:var(--p1)} .keys .k2 h3{color:var(--p2)}
   kbd{font:500 12px/18px var(--mono);background:var(--paper);border:1px solid var(--line-strong);border-radius:4px;padding:0 5px;color:var(--ink)}
+  /* Kleiner Hell/Dunkel-Knopf oben rechts, auf jeder Seite gleich (Startmenü, Formklau, Rikoschett) */
+  .theme-toggle{position:fixed;top:8px;right:8px;z-index:20;width:36px;height:36px;padding:0;border-radius:50%;
+    display:grid;place-items:center;cursor:pointer;color:var(--text-2);background:var(--sheet);
+    border:1px solid var(--line-strong);box-shadow:0 1px 2px var(--shadow-1);
+    transition:color .15s var(--ease),transform .12s var(--ease)}
+  .theme-toggle:hover{color:var(--ink)}
+  .theme-toggle:active{transform:scale(.94)}
+  .theme-toggle:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
+  .theme-toggle svg{width:18px;height:18px;display:block}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"
   integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
@@ -95,7 +104,6 @@
   <div class="card" id="menuMain">
     <div class="topbar">
       <a class="home" href="../rikoschett/spiele.html">‹ Alle Spiele</a>
-      <button class="ghost theme-btn" type="button">Dunkel</button>
     </div>
     <h2>Formklau</h2>
     <p>Fülle dein 4×4-Feld als Erster – mit Quadrat, Linie, L und T. Beide bedienen sich aus <b>demselben Pool</b> in der Mitte:
@@ -186,7 +194,6 @@ function applyTheme(name) {
   themeName = name === 'dark' ? 'dark' : 'light'; TH = THEMES[themeName];
   ({ paper: PAPER, sheet: SHEET, ink: INK, text2: TEXT2, muted: MUTED, line: LINE, bad: BAD, neutral: NEUTRAL, p: COLORS } = TH);
   document.documentElement.dataset.theme = themeName;
-  document.querySelectorAll('.theme-btn').forEach(b => { b.textContent = themeName === 'dark' ? 'Hell' : 'Dunkel'; });
   if (!old || old === TH) return;
   // laufendes Spiel umfärben: Spieler, fliegende Formen, Partikel, Schriftzüge
   const map = new Map();
@@ -210,7 +217,24 @@ function toggleTheme() {
   applyTheme(next);
 }
 applyTheme(preferredTheme());
-document.querySelectorAll('.theme-btn').forEach(b => { b.onclick = toggleTheme; });
+// Kleiner Hell/Dunkel-Knopf oben rechts: Mond = Dunkel einschalten, Sonne = Hell einschalten.
+// Folgt data-theme auf <html>, also auch Umschaltungen aus anderen Tabs.
+(() => {
+  const svg = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+  const MOON = svg('<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>');
+  const SUN = svg('<circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v2.5M12 20v2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M1.5 12H4M20 12h2.5M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/>');
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'theme-toggle';
+  const sync = () => {
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const label = dark ? 'Hellmodus einschalten' : 'Dunkelmodus einschalten';
+    b.innerHTML = dark ? SUN : MOON; b.setAttribute('aria-label', label); b.title = label;
+  };
+  // blur: sonst löst die Leertaste im Spiel den Knopf noch einmal aus
+  b.addEventListener('click', () => { toggleTheme(); b.blur(); });
+  new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  document.body.appendChild(b); sync();
+})();
 // in einem anderen Spiel umgeschaltet (anderer Tab, oder per Zurück-Taste wiederhergestellte Seite)
 addEventListener('storage', e => { if (e.key === 'spiele-theme') applyTheme(preferredTheme()); });
 addEventListener('pageshow', () => { if (preferredTheme() !== themeName) applyTheme(preferredTheme()); });
@@ -740,7 +764,7 @@ cv.addEventListener('mouseleave', () => { hover = null; });
 cv.addEventListener('mousedown', e => {
   initAudio();
   const [x, y] = canvasPos(e), h = hitTest(x, y);
-  if (h.kind === 'chrome') { if (e.button === 0) { if (h.code === 'home') goHome(); else toggleTheme(); } return; }
+  if (h.kind === 'chrome') { if (e.button === 0) { if (h.code === 'home') goHome(); } return; }
   if (state === 'matchEnd' && stateT <= 1.6 && e.button === 0) { rematch(); return; }
   if (state !== 'play') return;
   if (e.button === 2) {
@@ -1054,7 +1078,7 @@ function winLine(big) {
   if (big) return du ? 'Du gewinnst!' : `${winner.name} gewinnt!`;
   return du ? 'Du holst die Runde' : `${winner.name} holt die Runde`;
 }
-// Kopfzeile im Spielfeld: links zurück zur Spieleauswahl, rechts Hell/Dunkel
+// Kopfzeile im Spielfeld: links zurück zur Spieleauswahl (Hell/Dunkel ist der Knopf oben rechts)
 let chrome = [];
 const HOME_URL = '../rikoschett/spiele.html';
 function drawChrome() {
@@ -1067,7 +1091,6 @@ function drawChrome() {
     chrome.push({ code, x: x0 - 8, y: 16, w: w + 16, h: 36 });
   };
   item('‹ Alle Spiele', 24, 'left', 'home');
-  item(themeName === 'dark' ? 'Hell' : 'Dunkel', W - 24, 'right', 'theme');
 }
 function goHome() { if (net) leaveOnline(''); location.href = HOME_URL; }
 function drawOverlay() {
