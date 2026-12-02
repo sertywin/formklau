@@ -37,6 +37,10 @@
   .card button.ghost{width:auto;height:32px;padding:0 4px;margin-top:16px;background:transparent;border-color:transparent;
     color:var(--text-2);font:400 16px var(--ui);display:inline-flex;align-items:center;gap:8px}
   .card button.ghost:hover{color:var(--ink);background:transparent}
+  .card a.home{display:inline-flex;align-items:center;gap:6px;margin:-12px 0 8px -4px;padding:2px 4px;border-radius:6px;
+    font:400 16px/24px var(--ui);color:var(--text-2);text-decoration:none;transition:color .15s var(--ease)}
+  .card a.home:hover{color:var(--ink)}
+  .card a.home:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
   .stack{display:flex;flex-direction:column;gap:8px}
   .row{display:flex;gap:8px}
   .row button{width:auto}
@@ -67,6 +71,7 @@
 <canvas id="c"></canvas>
 <div id="menu">
   <div class="card" id="menuMain">
+    <a class="home" href="../rikoschett/spiele.html">‹ Alle Spiele</a>
     <h2>Formklau</h2>
     <p>Fülle dein 4×4-Feld als Erster – mit Quadrat, Linie, L und T. Beide bedienen sich aus <b>demselben Pool</b> in der Mitte:
       Schnapp dir, was du brauchst, oder was dein Gegner gerade braucht. Mit <b>Klauen</b> nimmst du ihm die Form direkt aus der Hand.
