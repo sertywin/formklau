@@ -307,13 +307,23 @@ function anyFit(b, p) {
 }
 function pieceMask(q, x, y) { let m = 0; for (const [cx, cy] of q.cells) m |= 1 << ((y + cy) * G + x + cx); return m; }
 
-// Die vier Viererformen. L und J (gespiegelt) zählen beide als „L“, damit jede Ecke füllbar bleibt.
+// Demo-Schalter: ?demo im Link schaltet Neues ein, das noch nicht fest im Spiel ist (zurzeit: C und E im Pool).
+// Online entscheidet der Host; der Gast bekommt den Schalter mit jedem Schnappschuss.
+const DEMO = new URLSearchParams(location.search).has('demo');
+let demoOn = DEMO;
+// Die Formen im Pool. L und J (gespiegelt) zählen beide als „L“, damit jede Ecke füllbar bleibt.
+// Demo: C (7 Kästchen) und E (8 Kästchen), je 3×3. Ein C passt nie in ein komplett gefülltes 4×4-Feld
+// (16 − 7 lässt sich nicht aus 4ern und 8ern bilden) – wer es legt, muss später „Feld leeren“.
 const TETROS = [
   { name: 'Quadrat', cells: [[0, 0], [1, 0], [0, 1], [1, 1]] },
   { name: 'Linie',   cells: [[0, 0], [1, 0], [2, 0], [3, 0]] },
   { name: 'L',       cells: [[0, 0], [0, 1], [0, 2], [1, 2]] },
   { name: 'L',       cells: [[1, 0], [1, 1], [1, 2], [0, 2]] },
   { name: 'T',       cells: [[0, 0], [1, 0], [2, 0], [1, 1]] },
+  ...(DEMO ? [
+    { name: 'C',     cells: [[0, 0], [1, 0], [2, 0], [0, 1], [0, 2], [1, 2], [2, 2]] },
+    { name: 'E',     cells: [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [0, 2], [1, 2], [2, 2]] },
+  ] : []),
 ].map(t => ({ name: t.name, piece: norm(t.cells) }));
 const FULL = (1 << (G * G)) - 1;
 // Alle Lagen aller Formen auf dem Brett als Bitmaske, sortiert nach ihrem ersten Kästchen
@@ -583,7 +593,7 @@ function bestPlacement(b, p, B) {
         const X = x + cx + dx, Y = y + cy + dy;
         if (X < 0 || Y < 0 || X >= G || Y >= G || b[Y * G + X] !== 0) sc++;
       }
-      if (B && B.aware && q.cells.length === 4) {
+      if (B && B.aware) {
         const nm = m | pieceMask(q, x, y);
         if (!solvable(nm)) sc -= 100;
         // Experte: je mehr Formarten danach noch lösbar passen, desto besser (Feld fertig = am besten)
@@ -899,7 +909,7 @@ function drawBackground() {
 }
 function drawHeader() {
   text('Formklau', W / 2, 54, 34, INK, MARKER);
-  if (arenaIdx >= 0) text(`Runde ${round} · ${ARENAS[arenaIdx].name}`, W / 2, 90, 17, TEXT2);
+  if (arenaIdx >= 0) text(`Runde ${round} · ${ARENAS[arenaIdx].name}${demoOn ? ' · Demo: C und E' : ''}`, W / 2, 90, 17, TEXT2);
   for (const pl of players) {
     const x0 = BX[pl.i], right = pl.i === 1;
     text(pl.name, right ? x0 + BOARD : x0, 80, 26, pl.color, UI, right ? 'right' : 'left', 700);
@@ -1244,7 +1254,7 @@ function onNetData(m) {
 }
 function sendSnap() {
   netSend({
-    t: 's', st: state, T: r2(stateT), pt: r2(poolT), rd: round, ar: arenaIdx, wn: winner ? winner.i : -1, ack: net.ack,
+    t: 's', st: state, T: r2(stateT), pt: r2(poolT), dm: DEMO ? 1 : 0, rd: round, ar: arenaIdx, wn: winner ? winner.i : -1, ack: net.ack,
     P: players.map(p => [p.board.map(v => v < 0 ? '.' : v).join(''), p.filled, p.open, p.cx, p.cy, ser(p.hand), r2(p.stealCd), p.wins]),
     Q: pool.map(s => [ser(s.p), s.dead > 0 ? 1 : 0]),
     E: netEvents,
@@ -1260,6 +1270,7 @@ function applySnap(m) {
   const ar = clamp(m.ar | 0, 0, ARENAS.length - 1);
   const fresh = m.rd !== round || ar !== arenaIdx || (m.st === 'count' && state !== 'count');
   if (fresh) { particles = []; floats = []; flyers = []; held.clear(); }
+  demoOn = !!m.dm;
   state = m.st; stateT = +m.T || 0; poolT = +m.pt || 0; round = m.rd | 0; arenaIdx = ar;
   winner = m.wn === 0 || m.wn === 1 ? players[m.wn] : null;
   m.P.forEach((a, i) => {
@@ -1336,12 +1347,13 @@ $('b2p').onclick = () => begin('2p');
 document.querySelectorAll('[data-level]').forEach(b => { b.onclick = () => { botLevel = b.dataset.level; begin('bot'); }; });
 $('bonline').onclick = () => { $('menuStatus').textContent = ''; openLobby(); };
 $('b2p').focus();
+if (DEMO) $('menuMain').querySelector('p').insertAdjacentHTML('beforeend', ' <b>Demo:</b> Im Pool liegen zusätzlich C und E.');
 // Einladungslink: ?join=CODE öffnet die Lobby und tritt automatisch bei (wartet bis zu 5 Minuten auf den Gastgeber).
 // Startmenü (rikoschett/spiele.html): ?host=CODE eröffnet ein Online-Spiel mit genau dem Code, den der Freund schon hat.
 (() => {
   const q = new URLSearchParams(location.search), j = q.get('join'), h = q.get('host');
   if (!j && !h) return;
-  history.replaceState(null, '', location.pathname);
+  history.replaceState(null, '', location.pathname + (DEMO ? '?demo' : ''));
   const code = (j || h).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
   openLobby();
   const run = h ? () => hostGame(code) : () => { joinPatience = Date.now() + 300000; joinGame(true); };
