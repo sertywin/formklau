@@ -97,6 +97,8 @@
 </style>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"
   integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
+<!-- Demo: gemeinsames Profil (Name, Farbe) aus dem Rikoschett-Ordner; fehlt die Datei, läuft alles wie bisher -->
+<script src="../rikoschett/profil.js"></script>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -194,6 +196,23 @@ const THEMES = {
     p: [{ c: '#4fb3cf', ink: '#b3e1ee', rgb: '79,179,207' }, { c: '#f07a5c', ink: '#fbc3b4', rgb: '240,122,92' }],
   },
 };
+// ---- Demo: Profil (../rikoschett/profil.js) – Name und Farbe je Spieler ----
+let PF = window.Profil || null;
+// Töne je Farbschlüssel: c = Figur, ink = Schrift; Blau und Rot sind genau die heutigen Spielerfarben
+const PF_TOENE = (() => {
+  const H = {
+    light: { gruen: ['#4d7a2a', '#3a5c20'], orange: ['#d98612', '#9a5c0a'], lila: ['#7a4a8c', '#5c376a'], pink: ['#cc4f8a', '#9c3566'], gelb: ['#a89000', '#6e5f00'], braun: ['#8a5a3b', '#6b442c'] },
+    dark:  { gruen: ['#8cc65a', '#c6e5aa'], orange: ['#f0a040', '#f8d1a0'], lila: ['#c08ad6', '#e0c5eb'], pink: ['#f28cba', '#f9c6dd'], gelb: ['#e6d25a', '#f3e9ad'], braun: ['#c4946a', '#e2cab5'] },
+  };
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(',');
+  const o = {};
+  for (const th of ['light', 'dark']) {
+    o[th] = { blau: THEMES[th].p[0], rot: THEMES[th].p[1] };
+    for (const [k, [c, ink]] of Object.entries(H[th])) o[th][k] = { c, ink, rgb: rgb(c) };
+  }
+  return o;
+})();
+const FARB_REIHE = ['blau', 'rot', 'gruen', 'orange', 'lila', 'pink', 'gelb', 'braun'];
 let TH = null, themeName = 'light', PAPER, SHEET, INK, TEXT2, MUTED, LINE, BAD, NEUTRAL, COLORS;
 function applyTheme(name) {
   const old = TH;
@@ -202,10 +221,11 @@ function applyTheme(name) {
   document.documentElement.dataset.theme = themeName;
   if (!old || old === TH) return;
   // laufendes Spiel umfärben: Spieler, fliegende Formen, Partikel, Schriftzüge
-  const map = new Map();
+  const map = new Map(), oldName = old === THEMES.dark ? 'dark' : 'light';
   old.p.forEach((q, i) => { map.set(q.c, TH.p[i].c); map.set(q.ink, TH.p[i].ink); });
+  for (const k of FARB_REIHE) { map.set(PF_TOENE[oldName][k].c, PF_TOENE[themeName][k].c); map.set(PF_TOENE[oldName][k].ink, PF_TOENE[themeName][k].ink); }
   const re = c => map.get(c) || c;
-  for (const pl of players) { const q = TH.p[pl.i]; pl.color = q.c; pl.ink = q.ink; pl.rgb = q.rgb; }
+  for (const pl of players) { const q = pl.farbe && PF_TOENE[themeName][pl.farbe] || TH.p[pl.i]; pl.color = q.c; pl.ink = q.ink; pl.rgb = q.rgb; }
   for (const f of flyers) { f.c = re(f.c); f.ink = re(f.ink); }
   for (const q of particles) q.c = re(q.c);
   for (const f of floats) f.c = re(f.c);
@@ -309,7 +329,7 @@ function pieceMask(q, x, y) { let m = 0; for (const [cx, cy] of q.cells) m |= 1 
 
 // Demo-Schalter: ?demo im Link schaltet Neues ein, das noch nicht fest im Spiel ist (zurzeit: C und E im Pool).
 // Online entscheidet der Host; der Gast bekommt den Schalter mit jedem Schnappschuss.
-const DEMO = new URLSearchParams(location.search).has('demo');
+let DEMO = new URLSearchParams(location.search).has('demo');
 let demoOn = DEMO;
 // Die Formen im Pool. L und J (gespiegelt) zählen beide als „L“, damit jede Ecke füllbar bleibt.
 // Demo: C (7 Kästchen) und E (8 Kästchen), je 3×3. Ein C passt nie in ein komplett gefülltes 4×4-Feld
@@ -414,11 +434,52 @@ function setOnlineNames() {
   const me = myIdx();
   if (me < 0 || players.length !== 2) return;
   players[me].name = 'Du'; players[1 - me].name = 'Freund';
+  // Demo: Name des anderen und Farben je Platz vom Gastgeber („Du“ bleibt man selbst)
+  const pf = net && net.pf;
+  players.forEach((p, i) => setFarbe(p, pf && pf[i] ? pf[i].farbe : null));
+  if (pf && pf[1 - me] && pf[1 - me].name) players[1 - me].name = pf[1 - me].name;
+}
+// Farbe eines Spielers aus dem Profil (null = heutige Platzfarbe)
+function setFarbe(pl, k) {
+  const q = k && PF_TOENE[themeName][k] || COLORS[pl.i];
+  pl.farbe = k && PF_TOENE[themeName][k] ? k : null; pl.color = q.c; pl.ink = q.ink; pl.rgb = q.rgb;
+}
+// lokal (nur Demo): Platz 1 trägt das eigene Profil, der andere bekommt eine freie Farbe
+function profilLokal() {
+  const p = PF && DEMO && !net ? PF.laden() : null;
+  if (!p || players.length !== 2) return;
+  const f = PF.verteilen([p.farbe, null], FARB_REIHE);
+  players[0].name = p.name;
+  players.forEach((pl, i) => setFarbe(pl, f[i]));
+}
+// Gastgeber (Demo): Wünsche verteilen und dem Freund Namen und Farben je Platz schicken
+function profilOnline() {
+  if (!PF || !DEMO || !net || net.role !== 'host') return;
+  const w = [PF.sitz(net.code) || PF.laden(), net.gastPf || null];
+  if (!w.some(Boolean)) { net.pf = null; return; }
+  const f = PF.verteilen(w.map(x => x ? x.farbe : null), FARB_REIHE);
+  net.pf = w.map((x, i) => ({ id: x ? x.id : null, name: x ? x.name : null, farbe: f[i] }));
+  netSend({ t: 'pf', l: net.pf.map(x => [x.name, x.farbe]) });
+  setOnlineNames();
+}
+// Gastgeber, Match entschieden: an die Abend-Wertung der Lobby (nur mit Sitz aus einer Demo-Lobby)
+function profilErgebnis(pl) {
+  if (!PF || !net || net.role !== 'host' || !net.pf || !PF.sitz(net.code)) return;
+  const z = net.pf[pl.i];
+  PF.ergebnis(net.code, { spiel: 'formklau', sieger: z && z.id ? [z.id] : [], text: z && z.name ? z.name : 'Spieler ' + (pl.i + 1) });
+  net.gemeldet = true;
+}
+// zurück in die Lobby ohne entschiedenes Match: „–“
+function profilAbbruch() {
+  if (!PF || !net || net.role !== 'host' || !net.pf || net.gemeldet || !PF.sitz(net.code)) return;
+  PF.ergebnis(net.code, { spiel: 'formklau', sieger: [], text: '–' });
+  net.gemeldet = true;
 }
 function startMatch(m) {
   mode = m;
   players = [makePlayer(0, false), makePlayer(1, m === 'bot' ? botLevel : false)];
-  setOnlineNames();
+  setOnlineNames(); profilLokal();
+  if (m === 'online') profilOnline();
   round = 1; arenaIdx = -1;
   startRound();
 }
@@ -532,6 +593,7 @@ function winRound(pl) {
   pl.wins++; winner = pl; held.clear();
   for (const p of players) p.hand = null;
   state = pl.wins >= WINS_NEEDED ? 'matchEnd' : 'roundEnd';
+  if (state === 'matchEnd') profilErgebnis(pl);
   stateT = 2.8;
   sfx('win');
 }
@@ -1070,7 +1132,8 @@ function toLobby(fromFriend = false) {
   if (!net || net.toLobby || !net.connected) return;
   net.toLobby = true;
   if (!fromFriend) netSend({ t: 'lobby' });
-  const href = new URL(HOME_URL + '?' + (net.role === 'host' ? 'lobbyhost=' : 'lobby=') + net.code, location.href).href;
+  if (net.role === 'host') profilAbbruch();
+  const href = new URL(HOME_URL + '?' + (net.role === 'host' ? 'lobbyhost=' : 'lobby=') + net.code + (DEMO ? '&demo' : ''), location.href).href;
   setTimeout(() => { location.href = href; }, fromFriend ? 0 : 250); // kurz warten, damit die Nachricht noch rausgeht
 }
 function goHome() { if (net) leaveOnline(''); location.href = HOME_URL; }
@@ -1223,6 +1286,7 @@ function joinGame(patient) {
     c.on('open', () => {
       if (net !== me) return;
       me.connected = true; wireConn(c);
+      if (PF && DEMO) netSend({ t: 'pf', p: PF.sitz(code) || PF.laden() });   // Demo: Name und Farbe an den Gastgeber
       enterOnlineGame();
       players = []; pool = []; arenaIdx = -1; round = 1; winner = null; particles = []; floats = []; flyers = [];
       mode = 'online'; state = 'count'; stateT = 0;
@@ -1248,6 +1312,17 @@ function onNetData(m) {
       break;
     }
     case 'rematch': if (net.role === 'host' && state === 'matchEnd') startMatch('online'); break;
+    // Demo: Freund → Gastgeber sein Profil; Gastgeber → Namen und Farben je Platz
+    case 'pf':
+      if (!PF) break;
+      if (net.role === 'host') { net.gastPf = PF.pruefen(m.p); profilOnline(); }
+      else {
+        net.pf = Array.isArray(m.l) && m.l.length === 2
+          ? m.l.map(x => Array.isArray(x) && PF.FARBEN.includes(x[1]) ? { id: null, name: PF.name(x[0]) || null, farbe: x[1] } : null) : null;
+        if (net.pf && !net.pf.some(Boolean)) net.pf = null;
+        setOnlineNames();
+      }
+      break;
     // Gast empfängt
     case 's': if (net.role === 'client') applySnap(m); break;
   }
