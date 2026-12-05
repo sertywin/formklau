@@ -464,14 +464,14 @@ function profilOnline() {
 }
 // Gastgeber, Match entschieden: an die Abend-Wertung der Lobby (nur mit Sitz aus einer Demo-Lobby)
 function profilErgebnis(pl) {
-  if (!PF || !net || net.role !== 'host' || !net.pf || !PF.sitz(net.code)) return;
+  if (!PF || !net || net.role !== 'host' || !net.pf || !PF.ausLobby(net.code)) return;
   const z = net.pf[pl.i];
   PF.ergebnis(net.code, { spiel: 'formklau', sieger: z && z.id ? [z.id] : [], text: z && z.name ? z.name : 'Spieler ' + (pl.i + 1) });
   net.gemeldet = true;
 }
 // zurück in die Lobby ohne entschiedenes Match: „–“
 function profilAbbruch() {
-  if (!PF || !net || net.role !== 'host' || !net.pf || net.gemeldet || !PF.sitz(net.code)) return;
+  if (!PF || !net || net.role !== 'host' || !net.pf || net.gemeldet || !PF.ausLobby(net.code)) return;
   PF.ergebnis(net.code, { spiel: 'formklau', sieger: [], text: '–' });
   net.gemeldet = true;
 }
