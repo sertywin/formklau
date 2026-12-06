@@ -11,10 +11,12 @@
     try { t = localStorage.getItem('spiele-theme') || localStorage.getItem('rikoschett-theme'); } catch (e) {}
     if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', t);
+    // Demo: einheitliche Oberfläche aller Spiele (nur mit ?demo im Link)
+    if (new URLSearchParams(location.search).has('demo')) document.documentElement.classList.add('ui-neu');
   })();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500&family=Kalam:wght@400;700&family=Permanent+Marker&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500&family=Kalam:wght@400;700&family=Mali:wght@400;500;600;700&family=Permanent+Marker&display=swap" rel="stylesheet">
 <style>
   :root{
     --desk:#e4dccd; --paper:#f3eee3; --sheet:#fbf8f1;
@@ -94,6 +96,29 @@
   .theme-toggle:active{transform:scale(.94)}
   .theme-toggle:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
   .theme-toggle svg{width:18px;height:18px;display:block}
+  /* Demo, einheitlich: Schrift Mali, Grautext, Knöpfe, Tastenkappen und Steuerung wie in den anderen Spielen */
+  :root.ui-neu{--ui:'Mali',system-ui,sans-serif}
+  :root.ui-neu:not([data-theme="dark"]){--muted:#6f665a}
+  .ui-neu .card{width:min(500px,100%)}
+  .ui-neu .card p{font:400 16px/24px var(--ui)}
+  .ui-neu .card button{font:600 15px/20px var(--ui)}
+  .ui-neu .card button.ghost{font:500 15px var(--ui)}
+  .ui-neu .card a.home{font:500 15px/24px var(--ui)}
+  .ui-neu .card .topbar button.ghost{font-weight:600}
+  .ui-neu .card p.label.botlabel{margin:20px 0 8px;font-size:14px;font-weight:600;color:var(--ink)}
+  .ui-neu .keys{margin:4px 0 16px;font:400 15px/24px var(--ui)}
+  .ui-neu .keys h3{font:600 15px/22px var(--ui)}
+  .ui-neu .more p.hint{margin:0 0 16px;padding:0;border:0}
+  /* Demo, einheitlich: Steuerung zum Aufklappen wie in Hakenschlag */
+  .ui-neu .more{margin:4px 0 20px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .ui-neu .more summary{cursor:pointer;padding:10px 2px;font:600 14px/22px var(--ui);color:var(--ink);list-style:none;
+    display:flex;justify-content:space-between;align-items:center;border-radius:6px}
+  .ui-neu .more summary::-webkit-details-marker{display:none}
+  .ui-neu .more summary::after{content:'+';font:500 18px/1 var(--mono);color:var(--text-2)}
+  .ui-neu .more[open] summary::after{content:'–'}
+  .ui-neu .more summary:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
+  .ui-neu kbd{display:inline-block;min-width:0;height:auto;font:500 12px/1 var(--mono);color:var(--ink);background:var(--sheet);
+    border:1px solid var(--line-strong);border-bottom-width:2px;border-radius:4px;padding:3px 6px;box-sizing:border-box}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"
   integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
@@ -265,7 +290,7 @@ applyTheme(preferredTheme());
 addEventListener('storage', e => { if (e.key === 'spiele-theme') applyTheme(preferredTheme()); });
 addEventListener('pageshow', () => { if (preferredTheme() !== themeName) applyTheme(preferredTheme()); });
 if (darkQuery && darkQuery.addEventListener) darkQuery.addEventListener('change', () => { if (!storedTheme()) applyTheme(preferredTheme()); });
-const UI = "'Kalam',system-ui,sans-serif", MARKER = "'Permanent Marker','Kalam',cursive", MONO = "'JetBrains Mono',ui-monospace,monospace";
+const UI = document.documentElement.classList.contains('ui-neu') ? "'Mali',system-ui,sans-serif" : "'Kalam',system-ui,sans-serif", MARKER = "'Permanent Marker','Kalam',cursive", MONO = "'JetBrains Mono',ui-monospace,monospace";
 
 // ---- Tuning ----
 const POOL_N = 4;          // Plätze im gemeinsamen Pool
@@ -330,6 +355,16 @@ function pieceMask(q, x, y) { let m = 0; for (const [cx, cy] of q.cells) m |= 1 
 // Demo-Schalter: ?demo im Link schaltet Neues ein, das noch nicht fest im Spiel ist (zurzeit: C und E im Pool).
 // Online entscheidet der Host; der Gast bekommt den Schalter mit jedem Schnappschuss.
 let DEMO = new URLSearchParams(location.search).has('demo');
+// Demo, einheitlich: Beschriftungen wie in den anderen Spielen, Steuerung zum Aufklappen
+const UI_NEU = document.documentElement.classList.contains('ui-neu');
+if (UI_NEU) {
+  document.getElementById('bonline').textContent = 'Online';
+  document.querySelector('#lobby h2').textContent = 'Online';
+  const keys = document.querySelector('#menuMain .keys'), hint = document.querySelector('#menuMain p.hint');
+  const more = document.createElement('details'); more.className = 'more';
+  more.innerHTML = '<summary>Steuerung</summary>';
+  keys.before(more); more.append(keys); if (hint) more.append(hint);
+}
 let demoOn = DEMO;
 // Die Formen im Pool. L und J (gespiegelt) zählen beide als „L“, damit jede Ecke füllbar bleibt.
 // Demo: C (7 Kästchen) und E (8 Kästchen), je 3×3. Ein C passt nie in ein komplett gefülltes 4×4-Feld
@@ -1100,7 +1135,7 @@ function drawDrag() {
 }
 function winLine(big) {
   const du = winner.name === 'Du';
-  if (big) return du ? 'Du gewinnst!' : `${winner.name} gewinnt!`;
+  if (big) return (du ? 'Du gewinnst' : `${winner.name} gewinnt`) + (UI_NEU ? '' : '!');
   return du ? 'Du holst die Runde' : `${winner.name} holt die Runde`;
 }
 // Kopfzeile im Spielfeld: links zurück zur Spieleauswahl (Hell/Dunkel ist der Knopf oben rechts)
@@ -1151,7 +1186,8 @@ function drawOverlay() {
     const big = state === 'matchEnd';
     text(winLine(big), W / 2, H / 2 - 30, big ? 72 : 54, winner.color, MARKER);
     text(`${players[0].wins} : ${players[1].wins}`, W / 2, H / 2 + 40, 34, INK, MONO, 'center', 500);
-    if (big && stateT <= 1.6) text(net ? 'Klick, Leertaste oder Enter: Revanche · Esc: verlassen' : 'Klick, Leertaste oder Enter: nochmal · Esc: Menü', W / 2, H / 2 + 100, 22, TEXT2);
+    if (big && stateT <= 1.6) text(UI_NEU ? (net ? 'Klick, Leertaste oder Enter: noch mal · Esc: verlassen' : 'Klick, Leertaste oder Enter: noch mal · Esc: Menü')
+      : net ? 'Klick, Leertaste oder Enter: Revanche · Esc: verlassen' : 'Klick, Leertaste oder Enter: nochmal · Esc: Menü', W / 2, H / 2 + 100, 22, TEXT2);
   }
 }
 function draw() {
