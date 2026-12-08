@@ -469,7 +469,7 @@ function setOnlineNames() {
   const me = myIdx();
   if (me < 0 || players.length !== 2) return;
   players[me].name = 'Du'; players[1 - me].name = 'Freund';
-  // Demo: Name des anderen und Farben je Platz vom Gastgeber („Du“ bleibt man selbst)
+  // Name des anderen und Farben je Platz vom Gastgeber („Du“ bleibt man selbst)
   const pf = net && net.pf;
   players.forEach((p, i) => setFarbe(p, pf && pf[i] ? pf[i].farbe : null));
   if (pf && pf[1 - me] && pf[1 - me].name) players[1 - me].name = pf[1 - me].name;
@@ -481,15 +481,15 @@ function setFarbe(pl, k) {
 }
 // lokal (nur Demo): Platz 1 trägt das eigene Profil, der andere bekommt eine freie Farbe
 function profilLokal() {
-  const p = PF && DEMO && !net ? PF.laden() : null;
+  const p = PF && !net ? PF.laden() : null;
   if (!p || players.length !== 2) return;
   const f = PF.verteilen([p.farbe, null], FARB_REIHE);
   players[0].name = p.name;
   players.forEach((pl, i) => setFarbe(pl, f[i]));
 }
-// Gastgeber (Demo): Wünsche verteilen und dem Freund Namen und Farben je Platz schicken
+// Gastgeber: Wünsche verteilen und dem Freund Namen und Farben je Platz schicken
 function profilOnline() {
-  if (!PF || !DEMO || !net || net.role !== 'host') return;
+  if (!PF || !net || net.role !== 'host') return;
   const w = [PF.sitz(net.code) || PF.laden(), net.gastPf || null];
   if (!w.some(Boolean)) { net.pf = null; return; }
   const f = PF.verteilen(w.map(x => x ? x.farbe : null), FARB_REIHE);
@@ -497,7 +497,7 @@ function profilOnline() {
   netSend({ t: 'pf', l: net.pf.map(x => [x.name, x.farbe]) });
   setOnlineNames();
 }
-// Gastgeber, Match entschieden: an die Abend-Wertung der Lobby (nur mit Sitz aus einer Demo-Lobby)
+// Gastgeber, Match entschieden: an die Abend-Wertung der Lobby (nur mit Sitz aus der Lobby)
 function profilErgebnis(pl) {
   if (!PF || !net || net.role !== 'host' || !net.pf || !PF.ausLobby(net.code)) return;
   const z = net.pf[pl.i];
@@ -1322,7 +1322,7 @@ function joinGame(patient) {
     c.on('open', () => {
       if (net !== me) return;
       me.connected = true; wireConn(c);
-      if (PF && DEMO) netSend({ t: 'pf', p: PF.sitz(code) || PF.laden() });   // Demo: Name und Farbe an den Gastgeber
+      if (PF) netSend({ t: 'pf', p: PF.sitz(code) || PF.laden() });   // Name und Farbe an den Gastgeber
       enterOnlineGame();
       players = []; pool = []; arenaIdx = -1; round = 1; winner = null; particles = []; floats = []; flyers = [];
       mode = 'online'; state = 'count'; stateT = 0;
@@ -1348,7 +1348,7 @@ function onNetData(m) {
       break;
     }
     case 'rematch': if (net.role === 'host' && state === 'matchEnd') startMatch('online'); break;
-    // Demo: Freund → Gastgeber sein Profil; Gastgeber → Namen und Farben je Platz
+    // Freund → Gastgeber sein Profil; Gastgeber → Namen und Farben je Platz
     case 'pf':
       if (!PF) break;
       if (net.role === 'host') { net.gastPf = PF.pruefen(m.p); profilOnline(); }
