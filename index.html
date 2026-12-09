@@ -116,6 +116,19 @@
   .ui-neu .more summary::after{content:'+';font:500 18px/1 var(--mono);color:var(--text-2)}
   .ui-neu .more[open] summary::after{content:'–'}
   .ui-neu .more summary:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
+  /* Demo, Gefechtsplan (plan.css): breites Menüblatt auf Karopapier, „Wer spielt?“ als Kacheln mit 4×4-Feldern */
+  .ui-neu #menuMain{width:min(940px,100%);padding:28px 36px 30px;
+    background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:20px 20px}
+  .ui-neu #menuMain h2{font-size:58px;line-height:64px;margin:4px 0 6px}
+  .ui-neu #menuMain > p:not(.status){max-width:64ch;margin-bottom:6px}
+  .ui-neu #menuMain{--plan-hand:var(--marker)}   /* Formklaus eigene Schrift für Schritte und Kacheltitel */
+  .ui-neu #menuMain .plan-step{margin-top:22px;font-size:22px}
+  .ui-neu #menuMain .plan-tile .plan-t{font-size:21px;line-height:1.15}
+  .ui-neu #menuMain .plan-tile{min-height:92px}
+  .ui-neu #menuMain .plan-ic{width:64px;height:44px}
+  .ui-neu #menuMain .more{margin:22px 0 18px}
+  .ui-neu #menuMain .plan-fuss{justify-content:flex-end}
+  .ui-neu #menuMain .stack,.ui-neu #menuMain .botlabel,.ui-neu #menuMain .levels{display:none}
   .ui-neu kbd{display:inline-block;min-width:0;height:auto;font:500 12px/1 var(--mono);color:var(--ink);background:var(--sheet);
     border:1px solid var(--line-strong);border-bottom-width:2px;border-radius:4px;padding:3px 6px;box-sizing:border-box}
 </style>
@@ -123,6 +136,9 @@
   integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
 <!-- Demo: gemeinsames Profil (Name, Farbe) aus dem Rikoschett-Ordner; fehlt die Datei, läuft alles wie bisher -->
 <script src="../rikoschett/profil.js"></script>
+<!-- Demo: Gefechtsplan-Menü (nur mit .ui-neu), gemeinsam mit den Spielen im Rikoschett-Ordner -->
+<link rel="stylesheet" href="../rikoschett/plan.css">
+<script src="../rikoschett/plan.js"></script>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -363,6 +379,49 @@ if (UI_NEU) {
   const more = document.createElement('details'); more.className = 'more';
   more.innerHTML = '<summary>Steuerung</summary>';
   keys.before(more); more.append(keys); if (hint) more.append(hint);
+  // Gefechtsplan (plan.css/plan.js): „Wer spielt?“ als drei Kacheln, die Bot-Stufe gleich in seiner Kachel, Los unten rechts.
+  // Die alten Knöpfe bleiben versteckt im Blatt (Tests und Tastatur-Fokus finden sie weiter).
+  const feld = (x, c, zellen) => `<rect x="${x}" y="4" width="28" height="28" rx="2" fill="none" stroke="var(--ink)" stroke-width="1.5"/>` +
+    zellen.map(([cx, cy]) => `<rect x="${x + 1.5 + cx * 6.25}" y="${5.5 + cy * 6.25}" width="6.25" height="6.25" fill="${c}"/>`).join('');
+  const A = [[0, 0], [1, 0], [0, 1], [1, 1], [0, 3], [1, 3], [2, 3], [3, 3]], B = [[0, 0], [1, 0], [2, 0], [1, 1], [3, 2], [3, 3]];
+  const WER = {
+    '2p': ['Zu zweit', 'eine Tastatur, zwei Felder', feld(2, 'var(--p1)', A) + feld(34, 'var(--p2)', B)],
+    bot: ['Gegen den Bot', '', feld(2, 'var(--p1)', A) + feld(34, 'var(--muted)', B)],
+    online: ['Online', 'mit einem Freund über einen Code', '<path d="M18 4Q32-8 46 4" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 4" fill="none"/>' + feld(2, 'var(--p1)', A) + feld(34, 'var(--p2)', B)],
+  };
+  const STUFEN = [['leicht', 'Leicht'], ['mittel', 'Mittel'], ['schwer', 'Schwer'], ['experte', 'Experte']];
+  let wer = 'bot';
+  try { wer = WER[localStorage.getItem('formklau-wer')] ? localStorage.getItem('formklau-wer') : 'bot'; } catch (e) {}
+  const plan = document.createElement('div');
+  plan.innerHTML = `<h3 class="plan-step"><i>1</i>Wer spielt?</h3><div class="plan-tiles" style="--n:3">${Object.entries(WER).map(([k, [t, sub, bild]]) =>
+    `<div class="plan-tile" role="button" tabindex="0" data-plan="wer" data-plan-key="${k}" data-wer="${k}"><svg class="plan-ic" viewBox="0 0 64 36" aria-hidden="true">${bild}</svg>
+      <span><span class="plan-t">${t}</span>${k === 'bot' ? `<span class="plan-chips" style="margin-top:6px">${STUFEN.map(([v, n]) =>
+        `<button class="plan-chip klein" type="button" data-stufe="${v}">${n}</button>`).join('')}</span>` : `<span class="plan-s">${sub}</span>`}</span></div>`).join('')}</div>`;
+  const fuss = document.createElement('div'); fuss.className = 'plan-fuss';
+  fuss.innerHTML = '<button class="plan-go" id="planLos" type="button">Los <kbd>Leertaste</kbd></button>';
+  const menuMain = document.getElementById('menuMain');
+  document.getElementById('menuStatus').before(...plan.childNodes);
+  menuMain.querySelector('.more').after(fuss);
+  const zeigen = () => {
+    menuMain.querySelectorAll('[data-wer]').forEach(b => b.setAttribute('aria-pressed', b.dataset.wer === wer));
+    menuMain.querySelectorAll('[data-stufe]').forEach(c => c.setAttribute('aria-pressed', c.dataset.stufe === botLevel));
+    document.getElementById('planLos').firstChild.textContent = wer === 'online' ? 'Spiel erstellen ' : 'Los ';
+  };
+  const waehlen = k => { wer = k; try { localStorage.setItem('formklau-wer', k); } catch (e) {} zeigen(); };
+  menuMain.addEventListener('click', e => {
+    const st = e.target.closest('[data-stufe]');
+    if (st) { botLevel = st.dataset.stufe; waehlen('bot'); return; }
+    const t = e.target.closest('[data-wer]');
+    if (t) waehlen(t.dataset.wer);
+  });
+  menuMain.addEventListener('keydown', e => {
+    const t = e.target.matches('[data-wer]') && e.target;   // Kachel per Tastatur wählen (die Stufen sind echte Knöpfe)
+    if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); waehlen(t.dataset.wer); }
+  });
+  document.getElementById('planLos').addEventListener('click', () => {
+    if (wer === '2p') begin('2p'); else if (wer === 'bot') begin('bot'); else { $('menuStatus').textContent = ''; openLobby(); }
+  });
+  queueMicrotask(zeigen);   // botLevel steht erst weiter unten fest
 }
 let demoOn = DEMO;
 // Die Formen im Pool. L und J (gespiegelt) zählen beide als „L“, damit jede Ecke füllbar bleibt.
@@ -1446,7 +1505,7 @@ const menu = $('menu');
 function showMenu() {
   state = 'menu'; held.clear(); drag = null;
   menu.hidden = false; $('lobby').hidden = true; $('menuMain').hidden = false;
-  $('b2p').focus();
+  (UI_NEU ? $('planLos') : $('b2p')).focus();
 }
 function begin(m) {
   initAudio(); if (document.activeElement) document.activeElement.blur();
@@ -1456,7 +1515,7 @@ function begin(m) {
 $('b2p').onclick = () => begin('2p');
 document.querySelectorAll('[data-level]').forEach(b => { b.onclick = () => { botLevel = b.dataset.level; begin('bot'); }; });
 $('bonline').onclick = () => { $('menuStatus').textContent = ''; openLobby(); };
-$('b2p').focus();
+(UI_NEU ? $('planLos') : $('b2p')).focus();
 if (DEMO) $('menuMain').querySelector('p').insertAdjacentHTML('beforeend', ' <b>Demo:</b> Im Pool liegen zusätzlich C und E.');
 // Einladungslink: ?join=CODE öffnet die Lobby und tritt automatisch bei (wartet bis zu 5 Minuten auf den Gastgeber).
 // Startmenü (rikoschett/spiele.html): ?host=CODE eröffnet ein Online-Spiel mit genau dem Code, den der Freund schon hat.
