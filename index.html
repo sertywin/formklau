@@ -105,30 +105,30 @@
   .ui-neu .card a.home{font:500 15px/24px var(--ui)}
   .ui-neu .card .topbar button.ghost{font-weight:600}
   .ui-neu .card p.label.botlabel{margin:20px 0 8px;font-size:14px;font-weight:600;color:var(--ink)}
-  .ui-neu .keys{margin:4px 0 16px;font:400 15px/24px var(--ui)}
-  .ui-neu .keys h3{font:600 15px/22px var(--ui)}
-  .ui-neu .more p.hint{margin:0 0 16px;padding:0;border:0}
-  /* Demo, einheitlich: Steuerung zum Aufklappen wie in Hakenschlag */
-  .ui-neu .more{margin:4px 0 20px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-  .ui-neu .more summary{cursor:pointer;padding:10px 2px;font:600 14px/22px var(--ui);color:var(--ink);list-style:none;
+  .more .keys{margin:4px 0 16px;font:400 15px/24px var(--ui)}
+  .more .keys h3{font:600 15px/22px var(--ui)}
+  .more p.hint{margin:0 0 16px;padding:0;border:0}
+  /* Steuerung zum Aufklappen (wie in Hakenschlag) */
+  .more{margin:4px 0 20px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .more summary{cursor:pointer;padding:10px 2px;font:600 14px/22px var(--ui);color:var(--ink);list-style:none;
     display:flex;justify-content:space-between;align-items:center;border-radius:6px}
-  .ui-neu .more summary::-webkit-details-marker{display:none}
-  .ui-neu .more summary::after{content:'+';font:500 18px/1 var(--mono);color:var(--text-2)}
-  .ui-neu .more[open] summary::after{content:'–'}
-  .ui-neu .more summary:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
-  /* Demo, Gefechtsplan (plan.css): breites Menüblatt auf Karopapier, „Wer spielt?“ als Kacheln mit 4×4-Feldern */
-  .ui-neu #menuMain{width:min(940px,100%);padding:28px 36px 30px;
+  .more summary::-webkit-details-marker{display:none}
+  .more summary::after{content:'+';font:500 18px/1 var(--mono);color:var(--text-2)}
+  .more[open] summary::after{content:'–'}
+  .more summary:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
+  /* Gefechtsplan (plan.css): breites Menüblatt auf Karopapier, „Wer spielt?“ als Kacheln mit 4×4-Feldern */
+  #menuMain{width:min(940px,100%);padding:28px 36px 30px;
     background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:20px 20px}
-  .ui-neu #menuMain h2{font-size:58px;line-height:64px;margin:4px 0 6px}
-  .ui-neu #menuMain > p:not(.status){max-width:64ch;margin-bottom:6px}
-  .ui-neu #menuMain{--plan-hand:var(--marker)}   /* Formklaus eigene Schrift für Schritte und Kacheltitel */
-  .ui-neu #menuMain .plan-step{margin-top:22px;font-size:22px}
-  .ui-neu #menuMain .plan-tile .plan-t{font-size:21px;line-height:1.15}
-  .ui-neu #menuMain .plan-tile{min-height:92px}
-  .ui-neu #menuMain .plan-ic{width:64px;height:44px}
-  .ui-neu #menuMain .more{margin:22px 0 18px}
-  .ui-neu #menuMain .plan-fuss{justify-content:flex-end}
-  .ui-neu #menuMain .stack,.ui-neu #menuMain .botlabel,.ui-neu #menuMain .levels{display:none}
+  #menuMain h2{font-size:58px;line-height:64px;margin:4px 0 6px}
+  #menuMain > p:not(.status){max-width:64ch;margin-bottom:6px}
+  #menuMain{--plan-hand:var(--marker)}   /* Formklaus eigene Schrift für Schritte und Kacheltitel */
+  #menuMain .plan-step{margin-top:22px;font-size:22px}
+  #menuMain .plan-tile .plan-t{font-size:21px;line-height:1.15}
+  #menuMain .plan-tile{min-height:92px}
+  #menuMain .plan-ic{width:64px;height:44px}
+  #menuMain .more{margin:22px 0 18px}
+  #menuMain .plan-fuss{justify-content:flex-end}
+  #menuMain .stack,#menuMain .botlabel,#menuMain .levels{display:none}
   .ui-neu kbd{display:inline-block;min-width:0;height:auto;font:500 12px/1 var(--mono);color:var(--ink);background:var(--sheet);
     border:1px solid var(--line-strong);border-bottom-width:2px;border-radius:4px;padding:3px 6px;box-sizing:border-box}
 </style>
@@ -136,7 +136,7 @@
   integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
 <!-- Demo: gemeinsames Profil (Name, Farbe) aus dem Rikoschett-Ordner; fehlt die Datei, läuft alles wie bisher -->
 <script src="../rikoschett/profil.js"></script>
-<!-- Demo: Gefechtsplan-Menü (nur mit .ui-neu), gemeinsam mit den Spielen im Rikoschett-Ordner -->
+<!-- Gefechtsplan-Menü, gemeinsam mit den Spielen im Rikoschett-Ordner -->
 <link rel="stylesheet" href="../rikoschett/plan.css">
 <script src="../rikoschett/plan.js"></script>
 </head>
@@ -375,6 +375,9 @@ const UI_NEU = document.documentElement.classList.contains('ui-neu');
 if (UI_NEU) {
   document.getElementById('bonline').textContent = 'Online';
   document.querySelector('#lobby h2').textContent = 'Online';
+}
+// Menü als Gefechtsplan (plan.css/plan.js); die Steuerung klappt auf
+{
   const keys = document.querySelector('#menuMain .keys'), hint = document.querySelector('#menuMain p.hint');
   const more = document.createElement('details'); more.className = 'more';
   more.innerHTML = '<summary>Steuerung</summary>';
@@ -1505,7 +1508,7 @@ const menu = $('menu');
 function showMenu() {
   state = 'menu'; held.clear(); drag = null;
   menu.hidden = false; $('lobby').hidden = true; $('menuMain').hidden = false;
-  (UI_NEU ? $('planLos') : $('b2p')).focus();
+  $('planLos').focus();
 }
 function begin(m) {
   initAudio(); if (document.activeElement) document.activeElement.blur();
@@ -1515,7 +1518,7 @@ function begin(m) {
 $('b2p').onclick = () => begin('2p');
 document.querySelectorAll('[data-level]').forEach(b => { b.onclick = () => { botLevel = b.dataset.level; begin('bot'); }; });
 $('bonline').onclick = () => { $('menuStatus').textContent = ''; openLobby(); };
-(UI_NEU ? $('planLos') : $('b2p')).focus();
+$('planLos').focus();
 if (DEMO) $('menuMain').querySelector('p').insertAdjacentHTML('beforeend', ' <b>Demo:</b> Im Pool liegen zusätzlich C und E.');
 // Einladungslink: ?join=CODE öffnet die Lobby und tritt automatisch bei (wartet bis zu 5 Minuten auf den Gastgeber).
 // Startmenü (rikoschett/spiele.html): ?host=CODE eröffnet ein Online-Spiel mit genau dem Code, den der Freund schon hat.
