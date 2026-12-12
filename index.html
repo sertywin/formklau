@@ -17,21 +17,24 @@
 </script>
 <link rel="stylesheet" href="schriften/schriften.css">
 <style>
+  /* Pinselschrift der Rummel-Schilder liegt im Rikoschett-Ordner */
+  @font-face{font-family:'Caveat Brush';font-style:normal;font-weight:400;font-display:swap;
+    src:url(../rikoschett/schriften/caveat-brush-400-latin.woff2) format('woff2')}
+  /* Farben wie im Rummel (rummel.css überschreibt sie ohnehin): Hell = Rummel am Tag, Dunkel = Rummel bei Nacht */
   :root{
-    --desk:#e4dccd; --paper:#f3eee3; --sheet:#fbf8f1;
-    --ink:#1f1b16; --ink-2:#36302a; --text-2:#5e554a; --muted:#7b7266;
-    --line:rgba(31,27,22,.12); --line-strong:rgba(31,27,22,.24);
-    --p1:#1f6f86; --p2:#d0553a; --ease:cubic-bezier(.22,1,.36,1);
-    --scrim:rgba(228,220,205,.72); --hover:rgba(31,27,22,.05); --shadow-1:rgba(31,27,22,.06); --shadow-2:rgba(31,27,22,.12);
+    --desk:#e9d9b4; --paper:#f4e7c9; --sheet:#fdf6e6;
+    --ink:#24182f; --ink-2:#3a2a48; --text-2:#5c4c62; --muted:#7a6b7d;
+    --line:rgba(36,24,47,.13); --line-strong:rgba(36,24,47,.27); --grid:rgba(29,127,140,.11);
+    --p1:#1b7f8c; --p2:#d63b2f; --ease:cubic-bezier(.22,1,.36,1);
+    --scrim:rgba(233,217,180,.66); --hover:rgba(36,24,47,.05); --shadow-1:rgba(60,30,20,.08); --shadow-2:rgba(60,30,20,.16); --shadow-3:rgba(60,30,20,.24);
     color-scheme:light;
-    --ui:'Kalam',system-ui,sans-serif; --marker:'Permanent Marker','Kalam',cursive; --mono:'JetBrains Mono',ui-monospace,monospace;
+    --ui:'Mali',system-ui,sans-serif; --brush:'Caveat Brush','Mali',cursive; --marker:var(--brush); --mono:'JetBrains Mono',ui-monospace,monospace;
   }
-  /* Dunkel: Tafel und Kreide, wie in Rikoschett */
   :root[data-theme="dark"]{
-    --desk:#111312; --paper:#1a1d1b; --sheet:#222624;
-    --ink:#ece9e1; --ink-2:#ffffff; --text-2:#aeaa9f; --muted:#959186;
-    --line:rgba(236,233,225,.10); --line-strong:rgba(236,233,225,.22); --p1:#4fb3cf; --p2:#f07a5c;
-    --scrim:rgba(17,19,18,.72); --hover:rgba(236,233,225,.06); --shadow-1:rgba(0,0,0,.30); --shadow-2:rgba(0,0,0,.45);
+    --desk:#0e1330; --paper:#151a3b; --sheet:#1b2147;
+    --ink:#fbefd6; --ink-2:#ffffff; --text-2:#c9bfcf; --muted:#9e94ab;
+    --line:rgba(251,239,214,.12); --line-strong:rgba(251,239,214,.25); --grid:rgba(63,195,192,.10); --p1:#3fc3c0; --p2:#ff6a55;
+    --scrim:rgba(14,19,48,.72); --hover:rgba(251,239,214,.06); --shadow-1:rgba(0,0,10,.35); --shadow-2:rgba(0,0,10,.5); --shadow-3:rgba(0,0,10,.6);
     color-scheme:dark;
   }
   html,body{margin:0;height:100%;background:var(--desk);overflow:hidden}
@@ -40,43 +43,58 @@
   #menu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--scrim);
     font-family:var(--ui);color:var(--ink);z-index:5;padding:16px;box-sizing:border-box}
   #menu[hidden],#menu [hidden]{display:none}
-  .card{width:min(560px,100%);background:var(--sheet);border:1px solid var(--line);border-radius:12px;padding:32px;
-    box-shadow:0 1px 2px var(--shadow-1),0 12px 32px var(--shadow-2);box-sizing:border-box;
+  /* Karte = Wand einer Bude: Sahne-Lack, unten ein Schatten wie bei den Buden im Startmenü */
+  .card{width:min(560px,100%);background:var(--sheet);border:1px solid var(--line);border-radius:6px;padding:32px;
+    box-shadow:0 2px 0 var(--line-strong),0 26px 34px -18px var(--shadow-3);box-sizing:border-box;
     animation:enter .32s var(--ease) both;max-height:100%;overflow:auto}
   @keyframes enter{from{opacity:0;transform:translateY(8px)}}
-  .card h2{margin:0 0 8px;font:400 36px/44px var(--marker)}
+  @media (prefers-reduced-motion:reduce){.card{animation:none}}
+  .card h2{margin:0 0 8px;font:400 40px/44px var(--brush)}
   .card p{margin:0 0 20px;font:400 17px/25px var(--ui);color:var(--text-2)}
-  .card button{font:700 17px/20px var(--ui);color:var(--sheet);background:var(--ink);border:1px solid var(--ink);
-    border-radius:8px;height:44px;padding:0 20px;cursor:pointer;width:100%;
-    transition:background-color .15s var(--ease),transform .12s var(--ease)}
-  .card button:hover{background:var(--ink-2)}
-  .card button:active{transform:scale(.98)}
-  .card button:focus-visible,.card input:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
-  .card button.secondary{background:transparent;color:var(--ink);border-color:var(--line-strong)}
-  .card button.secondary:hover{background:var(--hover)}
-  .card button.ghost{width:auto;height:32px;padding:0 4px;margin-top:16px;background:transparent;border-color:transparent;
+  /* Hauptknopf: roter Jahrmarktsknopf mit Messingrand, der sich beim Klick eindrückt */
+  /* gilt nicht für die Menü-Bausteine aus plan.css (Wahlknöpfe, Los), die bringt rummel.css mit */
+  .card button:where(:not(.plan-chip,.plan-go)){font:700 17px/20px var(--ui);color:var(--r-sahne,#fbf0d9);background:var(--r-rot,#d63b2f);border:0;
+    border-radius:999px;height:44px;padding:0 20px;cursor:pointer;width:100%;
+    box-shadow:inset 0 0 0 2px var(--r-gold,#f0b429),0 4px 0 var(--r-rot-tief,#8f2219);
+    transition:translate .1s var(--ease),box-shadow .1s var(--ease),filter .15s}
+  .card button:where(:not(.plan-chip,.plan-go)):hover{filter:brightness(1.07)}
+  .card button:where(:not(.plan-chip,.plan-go)):active{translate:0 3px;box-shadow:inset 0 0 0 2px var(--r-gold,#f0b429),0 1px 0 var(--r-rot-tief,#8f2219)}
+  .card button:focus-visible,.card input:focus-visible{outline:2px solid var(--r-ring,var(--p1));outline-offset:3px}
+  .card button.secondary{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line-strong)}
+  .card button.secondary:hover{background:var(--hover);filter:none}
+  .card button.secondary:active{box-shadow:inset 0 0 0 1.5px var(--line-strong)}
+  .card button.ghost{width:auto;height:32px;padding:0 4px;margin-top:16px;background:transparent;box-shadow:none;border-radius:6px;
     color:var(--text-2);font:400 16px var(--ui);display:inline-flex;align-items:center;gap:8px}
-  .card button.ghost:hover{color:var(--ink);background:transparent}
+  .card button.ghost:hover{color:var(--ink);background:transparent;filter:none}
+  .card button.ghost:active{translate:none;box-shadow:none}
   .card .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:-12px -4px 8px}
   .card .topbar button.ghost{margin:0;height:28px;font-weight:700}
-  .card a.home{display:inline-flex;align-items:center;gap:6px;padding:2px 4px;border-radius:6px;
-    font:400 16px/24px var(--ui);color:var(--text-2);text-decoration:none;transition:color .15s var(--ease)}
-  .card a.home:hover{color:var(--ink)}
-  .card a.home:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
-  #lobby a.home{margin:-12px 0 8px -4px}
+  /* „‹ Alle Spiele“: kleines Wegweiserschild wie .r-wegweiser in rummel.css */
+  .card a.home{display:inline-flex;align-items:center;gap:6px;padding:4px 14px 4px 12px;border-radius:4px 14px 14px 4px;
+    background:var(--r-schild,#22172f);color:var(--r-birne,#f6e6b9);font:700 14px/20px var(--ui);text-decoration:none;
+    clip-path:polygon(10px 0,100% 0,100% 100%,10px 100%,0 50%);transition:color .15s var(--ease)}
+  .card a.home:hover{color:var(--r-birne-an,#ffc642)}
+  .card a.home:focus-visible{outline:2px solid var(--r-ring,var(--p1));outline-offset:2px;clip-path:none}
+  :root[data-theme="dark"] .card a.home{text-shadow:0 0 6px var(--r-glut,transparent)}
+  #lobby a.home{margin:-12px 0 12px -4px}
   .stack{display:flex;flex-direction:column;gap:8px}
   .row{display:flex;gap:8px}
   .row button{width:auto}
   .levels button{flex:1}
+  /* Code-Eingabe: der Schlitz am Kassenhäuschen, die Zeichen leuchten wie Birnen */
   .card input{flex:1;min-width:0;height:44px;box-sizing:border-box;font:500 20px var(--mono);letter-spacing:.3em;text-indent:.3em;
-    text-align:center;text-transform:uppercase;color:var(--ink);background:var(--paper);border:1px solid var(--line-strong);
-    border-radius:8px;padding:0 12px;outline:none;transition:border-color .15s var(--ease)}
-  .card input::placeholder{color:var(--muted);letter-spacing:.3em}
-  .card input:focus{border-color:var(--ink)}
+    text-align:center;text-transform:uppercase;color:var(--r-birne-an,#ffc642);background:var(--r-schild,#22172f);
+    border:2px solid var(--r-schild-rand,#3d2c4d);border-radius:8px;padding:0 12px;outline:none;transition:border-color .15s var(--ease)}
+  .card input::placeholder{color:var(--r-birne,#f6e6b9);opacity:.45;letter-spacing:.3em}
+  .card input:focus{border-color:var(--r-gold,#f0b429)}
   .or{display:flex;align-items:center;gap:12px;margin:20px 0;color:var(--muted);font-size:15px}
   .or::before,.or::after{content:'';flex:1;border-top:1.5px dashed var(--line-strong)}
-  #codeOut{font:500 44px/52px var(--mono);letter-spacing:.2em;text-indent:.2em;text-align:center;color:var(--ink);
-    margin:8px 0 24px;padding:12px 0;background:var(--paper);border-radius:8px}
+  /* Der Code: gelbe Eintrittskarte mit Kerben links und rechts */
+  #codeOut{font:500 44px/52px var(--mono);letter-spacing:.2em;text-indent:.2em;text-align:center;color:var(--r-schild,#22172f);
+    margin:8px 0 24px;padding:14px 0;background:var(--r-senf,#f2c230);border-radius:6px;
+    outline:1.5px dashed rgba(34,23,47,.35);outline-offset:-9px;
+    -webkit-mask:radial-gradient(circle at 0 50%,#0000 11px,#000 11.5px) left/51% 100% no-repeat,radial-gradient(circle at 100% 50%,#0000 11px,#000 11.5px) right/51% 100% no-repeat;
+    mask:radial-gradient(circle at 0 50%,#0000 11px,#000 11.5px) left/51% 100% no-repeat,radial-gradient(circle at 100% 50%,#0000 11px,#000 11.5px) right/51% 100% no-repeat}
   .card p.label{margin:0;font-size:16px;line-height:24px}
   .card p.label.botlabel{margin:20px 0 8px;font-size:15px;color:var(--muted)}
   .card p.status{min-height:24px;margin:16px 0 0;font-size:15px;line-height:24px;color:var(--text-2)}
@@ -116,14 +134,24 @@
   .more summary::after{content:'+';font:500 18px/1 var(--mono);color:var(--text-2)}
   .more[open] summary::after{content:'–'}
   .more summary:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
-  /* Gefechtsplan (plan.css): breites Menüblatt auf Karopapier, „Wer spielt?“ als Kacheln mit 4×4-Feldern */
-  #menuMain{width:min(940px,100%);padding:28px 36px 30px;
-    background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:20px 20px}
-  #menuMain h2{font-size:58px;line-height:64px;margin:4px 0 6px}
+  /* Gefechtsplan (plan.css) als Formklau-Bude: oben das Leuchtschild, darunter die türkise Markise mit Klötzchen-Kante,
+     das Blatt bleibt Karopapier. „Wer spielt?“ als Kacheln mit 4×4-Feldern */
+  #menuMain{width:min(940px,100%);padding:0 36px 30px;
+    background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+    background-size:20px 20px;background-position:-1px -1px}
+  #menuMain h2{position:relative;margin:0 -36px;padding:16px 24px 14px;background:var(--r-schild,#22172f);color:var(--r-birne,#f6e6b9);
+    border-radius:5px 5px 0 0;box-shadow:inset 0 0 0 3px var(--r-schild-rand,#3d2c4d);text-align:center;
+    font-size:58px;line-height:64px;filter:drop-shadow(0 4px 3px var(--shadow-2))}
+  #menuMain h2 .r-schrift{height:72px;width:auto;max-width:100%;margin:0 auto}
+  /* Markise: Streifen Türkis/Sahne, unten Klötzchen wie Viererformen (gleiche Maske wie die Bude im Startmenü) */
+  #menuMain h2::after{content:"";position:absolute;left:0;right:0;top:100%;height:42px;
+    background:linear-gradient(180deg,rgba(0,0,0,.22),transparent 40%),repeating-linear-gradient(90deg,var(--r-tuerkis,#1d8f8a) 0 28px,var(--r-sahne,#fbf0d9) 28px 56px);
+    -webkit-mask:linear-gradient(#000 0 0) top/100% calc(100% - 12px) no-repeat,linear-gradient(90deg,#000 50%,#0000 0) bottom/28px 12px repeat-x;
+    mask:linear-gradient(#000 0 0) top/100% calc(100% - 12px) no-repeat,linear-gradient(90deg,#000 50%,#0000 0) bottom/28px 12px repeat-x}
+  #menuMain .topbar{margin:58px -4px 10px}
   #menuMain > p:not(.status){max-width:64ch;margin-bottom:6px}
-  #menuMain{--plan-hand:var(--marker)}   /* Formklaus eigene Schrift für Schritte und Kacheltitel */
-  #menuMain .plan-step{margin-top:22px;font-size:22px}
-  #menuMain .plan-tile .plan-t{font-size:21px;line-height:1.15}
+  #menuMain .plan-step{margin-top:22px;font-size:28px}
+  #menuMain .plan-tile .plan-t{font-size:26px;line-height:1.05}
   #menuMain .plan-tile{min-height:92px}
   #menuMain .plan-ic{width:64px;height:44px}
   #menuMain .more{margin:22px 0 18px}
@@ -137,16 +165,19 @@
 <script src="../rikoschett/profil.js"></script>
 <!-- Gefechtsplan-Menü, gemeinsam mit den Spielen im Rikoschett-Ordner -->
 <link rel="stylesheet" href="../rikoschett/plan.css">
+<!-- Rummel: gemeinsames Aussehen aller Spiele (Farben, Leuchtschrift), nach plan.css und plan.js -->
+<link rel="stylesheet" href="../rikoschett/rummel/rummel.css">
 <script src="../rikoschett/plan.js"></script>
+<script src="../rikoschett/rummel/rummel.js"></script>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="menu">
   <div class="card" id="menuMain">
-    <div class="topbar">
-      <a class="home" href="../rikoschett/spiele.html">‹ Alle Spiele</a>
-    </div>
     <h2>Formklau</h2>
+    <div class="topbar">
+      <a class="home r-wegweiser" href="../rikoschett/spiele.html">‹ Alle Spiele</a>
+    </div>
     <p>Fülle dein 4×4-Feld als Erster – mit Quadrat, Linie, L und T. Beide bedienen sich aus <b>demselben Pool</b> in der Mitte:
       Schnapp dir, was du brauchst, oder was dein Gegner gerade braucht. Mit <b>Klauen</b> nimmst du ihm die Form direkt aus der Hand.
       Drei Runden gewonnen = Sieg.</p>
@@ -177,7 +208,7 @@
       über dessen Feld sie zuletzt war.</p>
   </div>
   <div class="card" id="lobby" hidden>
-    <a class="home" href="../rikoschett/spiele.html">‹ Alle Spiele</a>
+    <a class="home r-wegweiser" href="../rikoschett/spiele.html">‹ Alle Spiele</a>
     <h2>Online spielen</h2>
     <div id="lobbyMain">
       <button id="btnHost">Spiel erstellen</button>
@@ -219,20 +250,27 @@ function resize() {
 const view = () => ({ x: -VX / scale, y: -VY / scale, w: cv.width / dpr / scale, h: cv.height / dpr / scale });
 addEventListener('resize', resize); resize();
 
-// ---- Farben: Hell (Papier) und Dunkel (Tafel). Die Wahl gilt für alle Spiele (localStorage 'spiele-theme'). ----
-// neutral: Formen im gemeinsamen Pool gehören noch niemandem; shade/veil: RGB für Schatten und Schleier
+// ---- Farben: Rummel am Tag (hell) und Rummel bei Nacht (dunkel), dieselben Werte wie in rummel.css.
+// Die Wahl gilt für alle Spiele (localStorage 'spiele-theme'). ----
+// neutral: Formen im gemeinsamen Pool sind rohes Holz, erst beim Spieler werden sie bunt lackiert;
+// shade/veil: RGB für Schatten und Schleier; badRgb: „passt nicht“ als RGB;
+// holz: Rahmen um die Felder; schild … glutAn: Leuchtschilder mit Glühbirnen; tuerkis/sahne: Markise
 const THEMES = {
   light: {
-    paper: '#f3eee3', sheet: '#fbf8f1', ink: '#1f1b16', text2: '#5e554a', muted: '#7b7266', line: 'rgba(31,27,22,0.12)', bad: '#c8372d',
-    shade: '31,27,22', veil: '251,248,241', cellBg: '#fffdf8', grid: 'rgba(31,111,134,0.07)', gloss: 'rgba(255,255,255,0.2)',
-    neutral: { c: '#8a8178', ink: '#5e554a' },
-    p: [{ c: '#1f6f86', ink: '#14505f', rgb: '31,111,134' }, { c: '#d0553a', ink: '#9a3a25', rgb: '208,85,58' }],
+    paper: '#f4e7c9', sheet: '#fdf6e6', ink: '#24182f', text2: '#5c4c62', muted: '#7a6b7d', line: 'rgba(36,24,47,0.13)', bad: '#c62d1f', badRgb: '198,45,31',
+    shade: '36,24,47', veil: '253,246,230', cellBg: '#fffaf0', grid: 'rgba(29,127,140,0.11)', gloss: 'rgba(255,255,255,0.3)',
+    neutral: { c: '#dcae6e', ink: '#8d5f2e' },
+    p: [{ c: '#1b7f8c', ink: '#11545d', rgb: '27,127,140' }, { c: '#d63b2f', ink: '#9a2219', rgb: '214,59,47' }],
+    holz: '#b5733d', holz2: '#9a5c2c', schild: '#22172f', schildRand: '#3d2c4d', gold: '#f0b429', tuerkis: '#1d8f8a', sahne: '#fbf0d9',
+    birne: '#f6e6b9', birneAn: '#ffc642', kern: '#fff7dc', fassung: 'rgba(251,240,217,0.16)', glut: 'rgba(255,186,60,0)', glutAn: 'rgba(255,170,40,0.55)',
   },
   dark: {
-    paper: '#1a1d1b', sheet: '#222624', ink: '#ece9e1', text2: '#aeaa9f', muted: '#959186', line: 'rgba(236,233,225,0.10)', bad: '#ef6b5e',
-    shade: '236,233,225', veil: '34,38,36', cellBg: '#2a2e2c', grid: 'rgba(79,179,207,0.07)', gloss: 'rgba(255,255,255,0.12)',
-    neutral: { c: '#7d796f', ink: '#c3bfb4' },
-    p: [{ c: '#4fb3cf', ink: '#b3e1ee', rgb: '79,179,207' }, { c: '#f07a5c', ink: '#fbc3b4', rgb: '240,122,92' }],
+    paper: '#151a3b', sheet: '#1b2147', ink: '#fbefd6', text2: '#c9bfcf', muted: '#9e94ab', line: 'rgba(251,239,214,0.12)', bad: '#ff6a4a', badRgb: '255,106,74',
+    shade: '251,239,214', veil: '27,33,71', cellBg: '#232a58', grid: 'rgba(63,195,192,0.10)', gloss: 'rgba(255,255,255,0.22)',
+    neutral: { c: '#b98a56', ink: '#efd2a4' },
+    p: [{ c: '#3fc3c0', ink: '#b4ecea', rgb: '63,195,192' }, { c: '#ff6a55', ink: '#ffc4b9', rgb: '255,106,85' }],
+    holz: '#6e3c22', holz2: '#552c17', schild: '#22172f', schildRand: '#3d2c4d', gold: '#f0b429', tuerkis: '#1d8f8a', sahne: '#fbf0d9',
+    birne: '#ffd36a', birneAn: '#ffe08a', kern: '#fffbea', fassung: 'rgba(255,236,190,0.10)', glut: 'rgba(255,184,64,0.55)', glutAn: 'rgba(255,196,80,0.95)',
   },
 };
 // ---- Demo: Profil (../rikoschett/profil.js) – Name und Farbe je Spieler ----
@@ -240,8 +278,9 @@ let PF = window.Profil || null;
 // Töne je Farbschlüssel: c = Figur, ink = Schrift; Blau und Rot sind genau die heutigen Spielerfarben
 const PF_TOENE = (() => {
   const H = {
-    light: { gruen: ['#4d7a2a', '#3a5c20'], orange: ['#d98612', '#9a5c0a'], lila: ['#7a4a8c', '#5c376a'], pink: ['#cc4f8a', '#9c3566'], gelb: ['#a89000', '#6e5f00'], braun: ['#8a5a3b', '#6b442c'] },
-    dark:  { gruen: ['#8cc65a', '#c6e5aa'], orange: ['#f0a040', '#f8d1a0'], lila: ['#c08ad6', '#e0c5eb'], pink: ['#f28cba', '#f9c6dd'], gelb: ['#e6d25a', '#f3e9ad'], braun: ['#c4946a', '#e2cab5'] },
+    // Grün und Lila wie Spieler 3 und 4 im Rummel (rummel.css)
+    light: { gruen: ['#4f8a2b', '#365f1c'], orange: ['#d98612', '#9a5c0a'], lila: ['#7d3c8c', '#5a2a66'], pink: ['#cc4f8a', '#9c3566'], gelb: ['#a89000', '#6e5f00'], braun: ['#8a5a3b', '#6b442c'] },
+    dark:  { gruen: ['#8fd35e', '#cdeeb2'], orange: ['#f0a040', '#f8d1a0'], lila: ['#c98ae0', '#ead0f3'], pink: ['#f28cba', '#f9c6dd'], gelb: ['#e6d25a', '#f3e9ad'], braun: ['#c4946a', '#e2cab5'] },
   };
   const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(',');
   const o = {};
@@ -304,7 +343,13 @@ applyTheme(preferredTheme());
 addEventListener('storage', e => { if (e.key === 'spiele-theme') applyTheme(preferredTheme()); });
 addEventListener('pageshow', () => { if (preferredTheme() !== themeName) applyTheme(preferredTheme()); });
 if (darkQuery && darkQuery.addEventListener) darkQuery.addEventListener('change', () => { if (!storedTheme()) applyTheme(preferredTheme()); });
-const UI = document.documentElement.classList.contains('ui-neu') ? "'Mali',system-ui,sans-serif" : "'Kalam',system-ui,sans-serif", MARKER = "'Permanent Marker','Kalam',cursive", MONO = "'JetBrains Mono',ui-monospace,monospace";
+// Schriften wie im Rummel: Mali für alles, Caveat Brush für gemalte Schilder, JetBrains Mono für Punktestände
+const UI = "'Mali',system-ui,sans-serif", MARKER = "'Caveat Brush','Mali',cursive", MONO = "'JetBrains Mono',ui-monospace,monospace";
+// Die Zeichenfläche lädt Schriften nicht selbst an
+if (document.fonts && document.fonts.load) for (const f of ["400 20px 'Caveat Brush'", "700 16px 'Mali'", "400 16px 'Mali'", "500 16px 'JetBrains Mono'"]) document.fonts.load(f).catch(() => {});
+// Weniger Bewegung eingestellt: nichts pulsiert, wackelt oder läuft von selbst
+const ruhigQuery = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+const ruhig = () => !!(ruhigQuery && ruhigQuery.matches);
 
 // ---- Tuning ----
 const POOL_N = 4;          // Plätze im gemeinsamen Pool
@@ -377,6 +422,8 @@ if (UI_NEU) {
 }
 // Menü als Gefechtsplan (plan.css/plan.js); die Steuerung klappt auf
 {
+  // Titel als Leuchtschild der Bude (rummel.js), hier immer an; ohne rummel.js bleibt er als Text stehen
+  if (window.Rummel) { const h = document.querySelector('#menuMain h2'); Rummel.lichter(h); h.classList.add('r-hell'); }
   const keys = document.querySelector('#menuMain .keys'), hint = document.querySelector('#menuMain p.hint');
   const more = document.createElement('details'); more.className = 'more';
   more.innerHTML = '<summary>Steuerung</summary>';
@@ -1029,7 +1076,7 @@ function update(dt) {
   for (const s of pool) s.pop = Math.max(0, s.pop - dt * 5);
   for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 700 * dt; p.life -= dt; }
   particles = particles.filter(p => p.life > 0);
-  for (const f of floats) { f.t -= dt; f.y -= 30 * dt; }
+  for (const f of floats) { f.t -= dt; if (!ruhig()) f.y -= 30 * dt; }
   floats = floats.filter(f => f.t > 0);
   for (const f of flyers) f.t += dt / 0.4;
   flyers = flyers.filter(f => f.t < 1);
@@ -1044,17 +1091,101 @@ function text(s, x, y, size, color, font = UI, align = 'center', weight = 400) {
   ctx.font = `${weight} ${size}px ${font}`; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = 'middle';
   ctx.fillText(s, x, y);
 }
-function drawCell(x, y, s, color, ink, alpha = 1, grow = 0) {
-  const pad = Math.max(1.5, s * 0.05) - grow * s * 0.12;
+// Schrift auf einer Fläche in Spielerfarbe: Sahne oder Schildschwarz, je nachdem was sich besser abhebt
+const AUF = new Map();
+function schriftAuf(hex) {
+  if (!AUF.has(hex)) {
+    const lum = h => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(c => c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const L = /^#[0-9a-f]{6}$/i.test(hex) ? lum(hex) : 0.2;
+    AUF.set(hex, (L + 0.05) / (lum('#22172f') + 0.05) > (lum('#fff8ea') + 0.05) / (L + 0.05) ? '#22172f' : '#fff8ea');
+  }
+  return AUF.get(hex);
+}
+const SCHATTEN = 'rgba(16,8,26,0.24)';
+// Ein Kästchen als lackierter Holzklotz vom Jahrmarkt: Schatten, Fläche, helle Fase oben links, dunkle unten rechts.
+// geist: durchscheinende Vorschau ohne Schatten; maser: rohes Holz mit Maserung (Formen im Pool gehören noch niemandem)
+function drawCell(x, y, s, color, ink, alpha = 1, grow = 0, geist = false, maser = false) {
+  const pad = Math.max(1.5, s * 0.05) - grow * s * 0.12, x0 = x + pad, y0 = y + pad, w = s - pad * 2, r = s * 0.12;
+  const b = Math.max(1.5, w * 0.13);
   ctx.globalAlpha = alpha;
-  rr(x + pad, y + pad, s - pad * 2, s - pad * 2, s * 0.12);
-  ctx.fillStyle = color; ctx.fill();
-  ctx.lineWidth = Math.max(1, s * 0.035); ctx.strokeStyle = ink; ctx.stroke();
+  if (!geist && alpha > 0.5) { rr(x0 + s * 0.03, y0 + s * 0.045, w, w, r); ctx.fillStyle = SCHATTEN; ctx.fill(); }
+  rr(x0, y0, w, w, r); ctx.fillStyle = color; ctx.fill();
+  ctx.save(); ctx.clip();
   ctx.fillStyle = TH.gloss;
-  rr(x + s * 0.18, y + s * 0.16, s * 0.64, s * 0.18, s * 0.08); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + w, y0); ctx.lineTo(x0 + w - b, y0 + b); ctx.lineTo(x0 + b, y0 + b);
+  ctx.lineTo(x0 + b, y0 + w - b); ctx.lineTo(x0, y0 + w); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(16,8,26,0.2)';
+  ctx.beginPath(); ctx.moveTo(x0 + w, y0); ctx.lineTo(x0 + w, y0 + w); ctx.lineTo(x0, y0 + w); ctx.lineTo(x0 + b, y0 + w - b);
+  ctx.lineTo(x0 + w - b, y0 + w - b); ctx.lineTo(x0 + w - b, y0 + b); ctx.closePath(); ctx.fill();
+  if (maser) {
+    const v = Math.sin(x * 0.37 + y * 0.71) * 0.08;
+    ctx.strokeStyle = 'rgba(96,52,18,0.22)'; ctx.lineWidth = Math.max(0.8, s * 0.025); ctx.beginPath();
+    for (const f of [0.36 + v, 0.64 - v]) {
+      ctx.moveTo(x0, y0 + w * f); ctx.bezierCurveTo(x0 + w * 0.35, y0 + w * (f - 0.1), x0 + w * 0.6, y0 + w * (f + 0.1), x0 + w, y0 + w * (f - 0.03));
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+  ctx.lineWidth = Math.max(1, s * 0.03); ctx.strokeStyle = ink; rr(x0, y0, w, w, r); ctx.stroke();
   ctx.globalAlpha = 1;
 }
-function drawPiece(p, x, y, s, color, ink, alpha = 1) { for (const [cx, cy] of p.cells) drawCell(x + cx * s, y + cy * s, s, color, ink, alpha); }
+function drawPiece(p, x, y, s, color, ink, alpha = 1, maser = false) { for (const [cx, cy] of p.cells) drawCell(x + cx * s, y + cy * s, s, color, ink, alpha, 0, false, maser); }
+
+// ---- Leuchtschrift auf der Zeichenfläche: dieselben Glühbirnen wie Rummel.lichter (rummel.js), hier gemalt ----
+// Die Lage der Birnen kommt aus Rummel.lichterHTML; fehlt rummel.js, steht der Text in Pinselschrift da.
+const LICHT = new Map();
+function lichtPunkte(t, rahmen, breite) {
+  const key = t + '|' + rahmen + '|' + breite;
+  if (LICHT.has(key)) return LICHT.get(key);
+  let L = null;
+  if (window.Rummel && Rummel.lichterHTML) {
+    // „Bot · Mittel“: der Punkt hat keine Birnen, als Strich liest es sich besser
+    const svg = Rummel.lichterHTML(t.replace(/\s*·\s*/g, ' - '), { rahmen, breite }), vb = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg);
+    if (vb) {
+      L = { w: +vb[1], h: +vb[2], an: [], aus: [], kette: [[], [], []] };
+      for (const m of svg.matchAll(/<circle ([^>]*)\/>/g)) {
+        const a = m[1], x = +(/cx="([\d.]+)"/.exec(a) || [0, 0])[1], y = +(/cy="([\d.]+)"/.exec(a) || [0, 0])[1], k = /class="(\w+)"/.exec(a);
+        if (!k) L.aus.push([x, y]); else if (k[1] === 'b') L.an.push([x, y]); else L.kette[+k[1].slice(1) % 3].push([x, y]);
+      }
+    }
+  }
+  LICHT.set(key, L);
+  return L;
+}
+function birnen(pts, ox, oy, k, r) {
+  ctx.beginPath();
+  for (const [x, y] of pts) { const X = ox + x * k, Y = oy + y * k; ctx.moveTo(X + r, Y); ctx.arc(X, Y, r, 0, Math.PI * 2); }
+  ctx.fill();
+}
+// Leuchtschild: dunkler Kasten mit Birnenschrift, mittig bei (cx, cy), höchstens maxW × maxH groß.
+// o.hell: Birnen an (sonst glimmen sie nur), o.an: 0…1 wie weit sie von links schon eingeschaltet sind,
+// o.rahmen: Birnen außen herum, o.lauf: dort läuft das Licht, o.ring: farbiger Rand (Farbe des Siegers)
+function drawSchild(t, cx, cy, maxW, maxH, o = {}) {
+  const L = lichtPunkte(t, !!o.rahmen, o.breite || 0), pad = o.pad || 10;
+  const k = L ? Math.min((maxW - pad * 2) / L.w, (maxH - pad * 2) / L.h) : 1;
+  const w = L ? L.w * k + pad * 2 : maxW, h = L ? L.h * k + pad * 2 : maxH, x0 = cx - w / 2, y0 = cy - h / 2;
+  if (o.ring) { rr(x0 - 5, y0 - 5, w + 10, h + 10, 13); ctx.fillStyle = o.ring; ctx.fill(); }
+  rr(x0, y0, w, h, 8); ctx.fillStyle = TH.schild; ctx.fill();
+  rr(x0 + 1.5, y0 + 1.5, w - 3, h - 3, 7); ctx.lineWidth = 3; ctx.strokeStyle = TH.schildRand; ctx.stroke();
+  if (!L) { text(t, cx, cy + 2, h * 0.55, o.hell ? TH.birneAn : TH.birne, MARKER); return; }
+  const ox = x0 + pad, oy = y0 + pad, px = scale * dpr;
+  ctx.fillStyle = TH.fassung; birnen(L.aus, ox, oy, k, 1.3 * k);
+  const grenze = o.an == null ? Infinity : o.an * L.w;
+  const an = grenze === Infinity ? L.an : L.an.filter(p => p[0] <= grenze);
+  if (an.length < L.an.length) { ctx.globalAlpha = 0.14; ctx.fillStyle = TH.birne; birnen(L.an.filter(p => p[0] > grenze), ox, oy, k, 3.4 * k); ctx.globalAlpha = 1; }
+  ctx.save();
+  ctx.shadowColor = o.hell ? TH.glutAn : TH.glut; ctx.shadowBlur = (o.hell ? 9 : 6) * px;
+  ctx.fillStyle = o.hell ? TH.birneAn : TH.birne; birnen(an, ox, oy, k, 3.4 * k);
+  // Lauflicht: je ein Drittel der Rahmenbirnen hell, die anderen gedämpft (wie r-lauf in rummel.css)
+  const lauf = o.lauf && !ruhig(), now = performance.now() / 1000;
+  L.kette.forEach((pts, g) => {
+    const hell = lauf && (now + g * 0.4) % 1.2 < 0.4;
+    ctx.globalAlpha = lauf ? (hell ? 1 : 0.35) : (o.hell ? 1 : 0.55);
+    ctx.fillStyle = hell ? TH.kern : lauf ? TH.birne : o.hell ? TH.birneAn : TH.birne;
+    birnen(pts, ox, oy, k, 2.6 * k);
+  });
+  ctx.restore();
+}
 
 function drawBackground() {
   const v = view(), x1 = v.x + v.w, y1 = v.y + v.h;
@@ -1064,40 +1195,66 @@ function drawBackground() {
   for (let y = Math.floor(v.y / 23) * 23 + 0.5; y < y1; y += 23) { ctx.moveTo(v.x, y); ctx.lineTo(x1, y); }
   ctx.stroke();
 }
+// Die Mitte ist die Formklau-Bude: Leuchtschild, darunter die türkise Markise mit Klötzchen-Kante, darunter der Pool
+const BUDE_W = 2 * CARD + CARD_GAP, SCHILD_Y = 38, MARKISE_Y = 70;
+function drawBude() {
+  const x0 = W / 2 - BUDE_W / 2, streifen = 28, hoch = 14, zahn = 10;
+  // erst der Schatten der ganzen Markise, damit die Sahne-Streifen sich vom hellen Blatt abheben
+  for (let pass = 0; pass < 2; pass++) for (let i = 0, x = x0; x < x0 + BUDE_W; i++, x += streifen) {
+    const sw = Math.min(streifen, x0 + BUDE_W - x), d = pass ? 0 : 2.5;
+    ctx.fillStyle = pass ? (i % 2 ? TH.sahne : TH.tuerkis) : SCHATTEN;
+    ctx.fillRect(x + (pass ? 0 : 1), MARKISE_Y + d, sw, hoch);
+    ctx.fillRect(x + (pass ? 0 : 1), MARKISE_Y + hoch + d, Math.min(streifen / 2, sw), zahn);
+  }
+  const g = ctx.createLinearGradient(0, MARKISE_Y, 0, MARKISE_Y + hoch);
+  g.addColorStop(0, 'rgba(0,0,0,0.24)'); g.addColorStop(0.6, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g; ctx.fillRect(x0, MARKISE_Y, BUDE_W, hoch);
+  drawSchild('Formklau', W / 2, SCHILD_Y, 330, 64, { pad: 10 });
+}
 function drawHeader() {
-  text('Formklau', W / 2, 54, 34, INK, MARKER);
-  if (arenaIdx >= 0) text(`Runde ${round} · ${ARENAS[arenaIdx].name}${demoOn ? ' · Demo: C und E' : ''}`, W / 2, 90, 17, TEXT2);
+  drawBude();
+  if (arenaIdx >= 0) text(`Runde ${round} · ${ARENAS[arenaIdx].name}${demoOn ? ' · Demo: C und E' : ''}`, W / 2, 110, 17, TEXT2);
   for (const pl of players) {
     const x0 = BX[pl.i], right = pl.i === 1;
     text(pl.name, right ? x0 + BOARD : x0, 80, 26, pl.color, UI, right ? 'right' : 'left', 700);
+    // gewonnene Runden: Glühbirnen mit Rand in Spielerfarbe, eine leuchtet je Sieg
     for (let k = 0; k < WINS_NEEDED; k++) {
-      const cx = right ? x0 + 10 + k * 24 : x0 + BOARD - 10 - k * 24;
+      const cx = right ? x0 + 10 + k * 24 : x0 + BOARD - 10 - k * 24, won = k < pl.wins;
       ctx.beginPath(); ctx.arc(cx, 80, 8, 0, Math.PI * 2);
-      ctx.lineWidth = 2; ctx.strokeStyle = pl.color; ctx.stroke();
-      if (k < pl.wins) { ctx.fillStyle = pl.color; ctx.fill(); }
+      if (won) { ctx.save(); ctx.shadowColor = TH.glutAn; ctx.shadowBlur = 8 * scale * dpr; ctx.fillStyle = TH.birneAn; ctx.fill(); ctx.restore(); }
+      else { ctx.fillStyle = `rgba(${TH.shade},0.06)`; ctx.fill(); }
+      ctx.lineWidth = won ? 2.5 : 2; ctx.strokeStyle = pl.color; ctx.stroke();
     }
     const f = pl.open ? pl.filled / pl.open : 0;
     rr(x0, 108, BOARD, 12, 6); ctx.fillStyle = `rgba(${TH.shade},0.08)`; ctx.fill();
-    if (f > 0) { rr(right ? x0 + BOARD * (1 - f) : x0, 108, Math.max(12, BOARD * f), 12, 6); ctx.fillStyle = pl.color; ctx.fill(); }
+    if (f > 0) {
+      const bx = right ? x0 + BOARD * (1 - f) : x0, bw = Math.max(12, BOARD * f);
+      rr(bx, 108, bw, 12, 6); ctx.fillStyle = pl.color; ctx.fill();
+      rr(bx + 3, 110, Math.max(0, bw - 6), 3, 1.5); ctx.fillStyle = TH.gloss; ctx.fill();
+    }
     text(`${Math.round(f * 100)} %`, right ? x0 + BOARD : x0, 140, 15, TEXT2, MONO, right ? 'right' : 'left', 500);
     text(`${pl.filled} / ${pl.open} Kästchen`, right ? x0 : x0 + BOARD, 140, 15, MUTED, MONO, right ? 'left' : 'right', 500);
   }
 }
 const hoveredKind = (kind, i, side) => !!(hover && state === 'play' && hover.kind === kind && (i === undefined || hover.i === i)
   && (side === undefined || hover.side === side));
+// Klauen bereit: ein Jahrmarktsknopf in Spielerfarbe mit Messingrand, der beim Draufzeigen einsinkt
 function drawStealMeter(pl) {
   const x = METER_X[pl.i], y = 150, ready = pl.stealCd <= 0;
   const f = 1 - pl.stealCd / STEAL_CD;
   if (ready) {
-    const pulse = 0.5 + 0.5 * Math.sin(time * 6), hov = hoveredKind('steal', undefined, pl.i) && canControl(pl);
-    rr(x, y - 4, METER_W, 30, 8);
-    ctx.fillStyle = `rgba(${pl.rgb},${hov ? 0.32 : 0.12 + pulse * 0.12})`; ctx.fill();
-    ctx.lineWidth = 1.5; ctx.strokeStyle = pl.color; ctx.stroke();
-    text('Klauen bereit',  x + METER_W / 2, y + 11, 16, pl.color, UI, 'center', 700);
+    const pulse = ruhig() ? 1 : 0.5 + 0.5 * Math.sin(time * 6), hov = hoveredKind('steal', undefined, pl.i) && canControl(pl);
+    const y0 = y - 6 + (hov ? 2 : 0);
+    rr(x, y - 2, METER_W, 30, 15); ctx.fillStyle = SCHATTEN; ctx.fill();
+    ctx.globalAlpha = hov ? 1 : 0.8 + pulse * 0.2;
+    rr(x, y0, METER_W, 30, 15); ctx.fillStyle = pl.color; ctx.fill();
+    ctx.globalAlpha = 1;
+    rr(x + 2.5, y0 + 2.5, METER_W - 5, 25, 12.5); ctx.lineWidth = 2; ctx.strokeStyle = TH.gold; ctx.stroke();
+    text('Klauen bereit', x + METER_W / 2, y0 + 16, 16, schriftAuf(pl.color), UI, 'center', 700);
   } else {
-    text('Klauen',  x + METER_W / 2, y + 2, 14, MUTED);
+    text('Klauen', x + METER_W / 2, y + 2, 14, MUTED);
     rr(x + 10, y + 16, METER_W - 20, 7, 3.5); ctx.fillStyle = `rgba(${TH.shade},0.08)`; ctx.fill();
-    rr(x + 10, y + 16, Math.max(7, (METER_W - 20) * clamp(f, 0, 1)), 7, 3.5); ctx.fillStyle = `rgba(${pl.rgb},0.55)`; ctx.fill();
+    rr(x + 10, y + 16, Math.max(7, (METER_W - 20) * clamp(f, 0, 1)), 7, 3.5); ctx.fillStyle = `rgba(${pl.rgb},0.6)`; ctx.fill();
   }
 }
 // Leiste unter dem Pool: läuft ab bis zum nächsten Neumischen
@@ -1106,45 +1263,68 @@ function drawPoolTimer() {
   const x = POOL_X[0], y = BOARD_Y + 2 * CARD + CARD_GAP + 12, w = 2 * CARD + CARD_GAP;
   const f = clamp(poolT / POOL_REFRESH, 0, 1);
   rr(x, y, w, 6, 3); ctx.fillStyle = `rgba(${TH.shade},0.08)`; ctx.fill();
-  rr(x, y, Math.max(6, w * f), 6, 3); ctx.fillStyle = poolT < 1 ? 'rgba(200,55,45,0.6)' : `rgba(${TH.shade},0.32)`; ctx.fill();
+  rr(x, y, Math.max(6, w * f), 6, 3); ctx.fillStyle = poolT < 1 ? `rgba(${TH.badRgb},0.65)` : `rgba(${TH.shade},0.32)`; ctx.fill();
 }
-// Knopf „Feld leeren“ unter jedem Feld. Beim Bot und beim Online-Gegner nur zum Zuschauen.
+// Knopf „Feld leeren“ unter jedem Feld, eine runde Wertmarke. Beim Bot und beim Online-Gegner nur zum Zuschauen.
 // Leuchtet kurz auf, wenn er gedrückt wurde.
 function drawResetButton(pl) {
   if (state !== 'play') return;
   const [x, y] = resetPos(pl.i), on = pl.filled > 0, hov = on && canControl(pl) && hoveredKind('reset', undefined, pl.i);
   const flash = pl.resetFlash > 0 ? pl.resetFlash / 0.45 : 0;
-  rr(x, y, RESET_W, RESET_H, 8);
-  ctx.fillStyle = flash ? `rgba(${pl.rgb},${0.15 + flash * 0.45})` : hov ? `rgba(${pl.rgb},0.14)` : TH.cellBg; ctx.fill();
-  ctx.lineWidth = 1.5; ctx.strokeStyle = on || flash ? pl.color : LINE; ctx.stroke();
-  text('↺ Feld leeren', x + RESET_W / 2, y + RESET_H / 2 + 1, 16, on || flash ? pl.ink : MUTED, UI, 'center', 700);
+  rr(x, y, RESET_W, RESET_H, RESET_H / 2);
+  ctx.fillStyle = flash ? `rgba(${pl.rgb},${0.15 + flash * 0.45})` : hov ? `rgba(${pl.rgb},0.16)` : TH.cellBg; ctx.fill();
+  ctx.lineWidth = 1.5; ctx.strokeStyle = on || flash ? pl.color : `rgba(${TH.shade},0.27)`; ctx.stroke();
+  text('↺ Feld leeren', x + RESET_W / 2, y + RESET_H / 2 + 1, 15, on || flash ? pl.ink : MUTED, UI, 'center', 700);
 }
+// Pool: jede Form liegt auf einer Eintrittskarte (gestrichelte Abrisskante innen), die beim Draufzeigen hochkommt
 function drawPool() {
   const owner = mouseOwner();
   pool.forEach((s, i) => {
-    const [x, y] = cardPos(i);
-    const hov = hoveredKind('slot', i) && canControl(owner);
+    const [x, y0] = cardPos(i);
+    const hov = hoveredKind('slot', i) && canControl(owner), y = y0 - (hov && s.p ? 2 : 0);
+    if (s.p) { rr(x, y0 + 3, CARD, CARD, 12); ctx.fillStyle = `rgba(${TH.shade},${hov ? 0.2 : 0.1})`; ctx.fill(); }
     rr(x, y, CARD, CARD, 12);
     ctx.fillStyle = s.p ? TH.cellBg : `rgba(${TH.shade},0.03)`; ctx.fill();
-    ctx.lineWidth = hov ? 2.5 : 1; ctx.strokeStyle = hov ? owner.color : LINE;
+    ctx.lineWidth = hov ? 2.5 : 1.5; ctx.strokeStyle = hov ? owner.color : `rgba(${TH.shade},${s.p ? 0.27 : 0.18})`;
     if (!s.p) ctx.setLineDash([6, 6]);
     ctx.stroke(); ctx.setLineDash([]);
     if (s.p) {
+      rr(x + 7, y + 7, CARD - 14, CARD - 14, 7); ctx.setLineDash([5, 4]); ctx.lineWidth = 1.2; ctx.strokeStyle = LINE; ctx.stroke(); ctx.setLineDash([]);
       const p = s.p, cs = Math.min(30, (CARD - 64) / p.w, (CARD - 64) / p.h) * (1 + s.pop * 0.15);
       const px = x + CARD / 2 - p.w * cs / 2, py = y + CARD / 2 - p.h * cs / 2 - 4;
       const dead = s.dead > 0;
-      drawPiece(p, px, py, cs, NEUTRAL.c, NEUTRAL.ink, dead ? 0.3 : 1);
-      if (dead) text('passt bei niemandem', x + CARD / 2, y + CARD - 16, 13, BAD);
+      drawPiece(p, px, py, cs, NEUTRAL.c, NEUTRAL.ink, dead ? 0.3 : 1, true);
+      if (dead) text('passt bei niemandem', x + CARD / 2, y + CARD - 18, 13, BAD, UI, 'center', 600);
     } else {
       text('…', x + CARD / 2, y + CARD / 2, 24, MUTED);
     }
   });
 }
+// Holzrahmen um jedes Feld (wie um die Schaukästen der Buden), darin Glühbirnen:
+// so viele leuchten, wie das Feld schon gefüllt ist – im Uhrzeigersinn ab oben links
+const RAHMEN = 14, RAHMEN_BIRNEN = (() => {
+  const a = RAHMEN / 2 + 1, s = BOARD + a * 2, n = 64, pts = [];
+  for (let i = 0; i < n; i++) {
+    let d = i * s * 4 / n, x, y;
+    if (d < s) { x = d; y = 0; } else if ((d -= s) < s) { x = s; y = d; } else if ((d -= s) < s) { x = s - d; y = s; } else { d -= s; x = 0; y = s - d; }
+    pts.push([x - a, y - a]);
+  }
+  return pts;
+})();
 function drawBoard(pl) {
-  const sx = pl.shake > 0 ? Math.sin(time * 70) * pl.shake * 14 : 0;
-  const ox = BX[pl.i] + sx, oy = BOARD_Y;
-  rr(ox - 8, oy - 8, BOARD + 16, BOARD + 16, 12);
-  ctx.fillStyle = `rgba(${TH.shade},0.035)`; ctx.fill();
+  const sx = pl.shake > 0 && !ruhig() ? Math.sin(time * 70) * pl.shake * 14 : 0;
+  const ox = BX[pl.i] + sx, oy = BOARD_Y, R = RAHMEN;
+  rr(ox - R - 2, oy - R - 2, BOARD + R * 2 + 4, BOARD + R * 2 + 4, 10); ctx.fillStyle = TH.holz2; ctx.fill();
+  rr(ox - R, oy - R, BOARD + R * 2, BOARD + R * 2, 8); ctx.fillStyle = TH.holz; ctx.fill();
+  rr(ox - 3, oy - 3, BOARD + 6, BOARD + 6, 4); ctx.fillStyle = TH.holz2; ctx.fill();
+  rr(ox - 1, oy - 1, BOARD + 2, BOARD + 2, 3); ctx.fillStyle = SHEET; ctx.fill();
+  const n = RAHMEN_BIRNEN.length, lit = pl.open ? Math.round(n * pl.filled / pl.open) : 0;
+  ctx.fillStyle = themeName === 'dark' ? 'rgba(255,224,160,0.16)' : 'rgba(246,230,185,0.6)';
+  birnen(RAHMEN_BIRNEN.slice(lit), ox, oy, 1, 2.8);
+  if (lit) {
+    ctx.save(); ctx.shadowColor = TH.glutAn; ctx.shadowBlur = 6 * scale * dpr; ctx.fillStyle = TH.birneAn;
+    birnen(RAHMEN_BIRNEN.slice(0, lit), ox, oy, 1, 3.2); ctx.restore();
+  }
   for (let y = 0; y < G; y++) for (let x = 0; x < G; x++) {
     const v = pl.board[y * G + x], px = ox + x * CELL, py = oy + y * CELL;
     if (v === -1 || v === undefined) continue;
@@ -1154,21 +1334,27 @@ function drawBoard(pl) {
     } else drawCell(px, py, CELL, pl.color, pl.ink, 1, pl.pop[y * G + x]);
   }
   if (state !== 'play') return;
-  const fx = pl.fail > 0 ? Math.sin(time * 90) * 5 : 0;
+  const fx = pl.fail > 0 && !ruhig() ? Math.sin(time * 90) * 5 : 0;
   if (pl.hand) {
     const ok = fitsAt(pl.board, pl.hand, pl.cx, pl.cy);
     for (const [cx, cy] of pl.hand.cells) {
       const px = ox + fx + (pl.cx + cx) * CELL, py = oy + (pl.cy + cy) * CELL;
-      if (ok) drawCell(px, py, CELL, `rgba(${pl.rgb},0.55)`, pl.ink, 1);
+      if (ok) drawCell(px, py, CELL, `rgba(${pl.rgb},0.55)`, pl.ink, 1, 0, true);
       else {
         rr(px + 4, py + 4, CELL - 8, CELL - 8, 10);
-        ctx.fillStyle = 'rgba(200,55,45,0.3)'; ctx.fill();
+        ctx.fillStyle = `rgba(${TH.badRgb},0.3)`; ctx.fill();
         ctx.setLineDash([7, 5]); ctx.lineWidth = 2.5; ctx.strokeStyle = BAD; ctx.stroke(); ctx.setLineDash([]);
       }
     }
-    if (pl.hand.stolen) text('geklaut', ox + (pl.cx + pl.hand.w / 2) * CELL, oy + pl.cy * CELL - 12, 14, pl.ink, UI, 'center', 700);
+    // geklaute Form: kleines Schild in Spielerfarbe über der Form
+    if (pl.hand.stolen) {
+      const tx = ox + fx + (pl.cx + pl.hand.w / 2) * CELL, ty = oy + pl.cy * CELL - 12;
+      ctx.font = '700 13px ' + UI; const tw = ctx.measureText('geklaut').width + 16;
+      rr(tx - tw / 2, ty - 10, tw, 20, 10); ctx.fillStyle = pl.color; ctx.fill();
+      text('geklaut', tx, ty + 1, 13, schriftAuf(pl.color), UI, 'center', 700);
+    }
   } else {
-    const a = 0.55 + 0.35 * Math.sin(time * 6);
+    const a = ruhig() ? 0.8 : 0.55 + 0.35 * Math.sin(time * 6);
     rr(ox + pl.cx * CELL + 4, oy + pl.cy * CELL + 4, CELL - 8, CELL - 8, 10);
     ctx.setLineDash([7, 6]); ctx.lineWidth = 2.5; ctx.strokeStyle = `rgba(${pl.rgb},${a})`; ctx.stroke(); ctx.setLineDash([]);
   }
@@ -1198,27 +1384,30 @@ function winLine(big) {
   if (big) return (du ? 'Du gewinnst' : `${winner.name} gewinnt`) + (UI_NEU ? '' : '!');
   return du ? 'Du holst die Runde' : `${winner.name} holt die Runde`;
 }
-// Kopfzeile im Spielfeld: links zurück zur Spieleauswahl (Hell/Dunkel ist der Knopf oben rechts)
+// Kopfzeile im Spielfeld: links das Wegweiserschild zurück zur Spieleauswahl (Hell/Dunkel ist der Knopf oben rechts)
 let chrome = [];
 const HOME_URL = '../rikoschett/spiele.html';
 function drawChrome() {
   chrome = [];
   if (state === 'menu') return; // im Menü stehen beide Links auf der Karte
-  const item = (label, x, align, code) => {
-    ctx.font = `700 16px ${UI}`;
-    const w = ctx.measureText(label).width, x0 = align === 'left' ? x : x - w, hot = hover && hover.kind === 'chrome' && hover.code === code;
-    text(label, x, 34, 16, hot ? INK : TEXT2, UI, align, 700);
-    chrome.push({ code, x: x0 - 8, y: 16, w: w + 16, h: 36 });
-  };
-  item('‹ Alle Spiele', 24, 'left', 'home');
+  {
+    const label = '‹ Alle Spiele', hot = hover && hover.kind === 'chrome' && hover.code === 'home';
+    ctx.font = `700 14px ${UI}`;
+    const x0 = 20, y0 = 21, w = ctx.measureText(label).width + 26, h = 26;
+    ctx.beginPath(); ctx.moveTo(x0 + 10, y0); ctx.lineTo(x0 + w - 10, y0); ctx.arcTo(x0 + w, y0, x0 + w, y0 + 10, 10);
+    ctx.lineTo(x0 + w, y0 + h - 10); ctx.arcTo(x0 + w, y0 + h, x0 + w - 10, y0 + h, 10); ctx.lineTo(x0 + 10, y0 + h); ctx.lineTo(x0, y0 + h / 2); ctx.closePath();
+    ctx.fillStyle = TH.schild; ctx.fill();
+    text(label, x0 + 13, y0 + h / 2 + 1, 14, hot ? TH.birneAn : TH.birne, UI, 'left', 700);
+    chrome.push({ code: 'home', x: x0 - 4, y: 16, w: w + 8, h: 36 });
+  }
   // online nach dem Match: weiterspielen (Klick, Leertaste) oder zusammen zurück in die Lobby
   if (state === 'matchEnd' && stateT <= 1.6 && net && net.connected && !net.toLobby) {
     const label = 'Zur Lobby (L)', hot = hover && hover.kind === 'chrome' && hover.code === 'lobby';
     ctx.font = `700 20px ${UI}`;
     const w = ctx.measureText(label).width + 40, x0 = W / 2 - w / 2, y0 = H / 2 + 132;
-    ctx.fillStyle = hot ? INK : 'transparent'; ctx.strokeStyle = INK; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.roundRect(x0, y0, w, 44, 10); ctx.fill(); ctx.stroke();
-    text(label, W / 2, y0 + 23, 20, hot ? SHEET : INK, UI, 'center', 700);
+    rr(x0, y0, w, 44, 22); ctx.fillStyle = hot ? `rgba(${TH.shade},0.08)` : SHEET; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = INK; ctx.stroke();
+    text(label, W / 2, y0 + 23, 20, INK, UI, 'center', 700);
     chrome.push({ code: 'lobby', x: x0, y: y0, w, h: 44 });
   }
 }
@@ -1237,15 +1426,18 @@ function drawOverlay() {
     text('Warte auf den Host…', W / 2, H / 2, 32, TEXT2);
   } else if (state === 'count') {
     const n = Math.ceil(stateT / 0.8);
-    const k = (stateT / 0.8) % 1;
+    const k = ruhig() ? 0 : (stateT / 0.8) % 1, g = 1 + k * 0.2;
     { const v = view(); ctx.fillStyle = `rgba(${TH.veil},0.55)`; ctx.fillRect(v.x, v.y, v.w, v.h); }
-    text(n > 0 ? String(n) : 'Los!', W / 2, H / 2, 110 + k * 30, INK, MARKER);
-    if (arenaIdx >= 0) text(ARENAS[arenaIdx].name, W / 2, H / 2 + 90, 24, TEXT2);
+    // Zählen als Leuchtschild: 3, 2, 1, Los!
+    drawSchild(n > 0 ? String(n) : 'Los!', W / 2, H / 2, (n > 0 ? 150 : 330) * g, 150 * g, { hell: true, pad: 22 });
+    if (arenaIdx >= 0) text(ARENAS[arenaIdx].name, W / 2, H / 2 + 112, 24, TEXT2);
   } else if ((state === 'roundEnd' || state === 'matchEnd') && winner) {
     { const v = view(); ctx.fillStyle = `rgba(${TH.veil},0.78)`; ctx.fillRect(v.x, v.y, v.w, v.h); }
     const big = state === 'matchEnd';
-    text(winLine(big), W / 2, H / 2 - 30, big ? 72 : 54, winner.color, MARKER);
-    text(`${players[0].wins} : ${players[1].wins}`, W / 2, H / 2 + 40, 34, INK, MONO, 'center', 500);
+    // großer Moment: Leuchtschild mit Rand in der Farbe des Siegers, die Birnen gehen von links an, außen läuft das Licht
+    const an = ruhig() ? 1 : clamp((2.8 - stateT) / 0.7, 0, 1);
+    drawSchild(winLine(big), W / 2, H / 2 - 70, big ? 860 : 780, big ? 200 : 176, { rahmen: true, breite: 14, hell: true, an, lauf: true, ring: winner.color, pad: 14 });
+    text(`${players[0].wins} : ${players[1].wins}`, W / 2, H / 2 + 52, 34, INK, MONO, 'center', 500);
     if (big && stateT <= 1.6) text(UI_NEU ? (net ? 'Klick, Leertaste oder Enter: noch mal · Esc: verlassen' : 'Klick, Leertaste oder Enter: noch mal · Esc: Menü')
       : net ? 'Klick, Leertaste oder Enter: Revanche · Esc: verlassen' : 'Klick, Leertaste oder Enter: nochmal · Esc: Menü', W / 2, H / 2 + 100, 22, TEXT2);
   }
@@ -1265,14 +1457,18 @@ function draw() {
     const x = f.fx + (f.tx - f.fx) * e - f.p.w * cs / 2, y = f.fy + (f.ty - f.fy) * e - f.p.h * cs / 2 - Math.sin(f.t * Math.PI) * 80;
     drawPiece(f.p, x, y, cs, f.c, f.ink, 0.9);
   }
-  for (const p of particles) {
+  // Späne beim Setzen (bei weniger Bewegung weggelassen)
+  if (!ruhig()) for (const p of particles) {
     ctx.globalAlpha = p.life / p.max; ctx.fillStyle = p.c;
     ctx.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s);
   }
   ctx.globalAlpha = 1;
+  // „Geklaut!“ und „Geleert“ als gemalte Budenschrift mit hellem Rand, damit sie auch über den Feldern lesbar bleibt
   for (const f of floats) {
     ctx.globalAlpha = Math.min(1, f.t * 2);
-    text(f.text, f.x, f.y, 48, f.c, MARKER);
+    ctx.font = `400 56px ${MARKER}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round'; ctx.lineWidth = 8; ctx.strokeStyle = SHEET; ctx.strokeText(f.text, f.x, f.y);
+    ctx.fillStyle = f.c; ctx.fillText(f.text, f.x, f.y);
   }
   ctx.globalAlpha = 1;
   drawDrag();
