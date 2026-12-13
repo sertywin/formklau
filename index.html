@@ -2,234 +2,205 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Formklau</title>
+<!-- Hell/Dunkel (eine Wahl für alle Spiele), Schriften und das Apple-Aussehen kommen aus dem Rikoschett-Ordner daneben -->
+<script src="../rikoschett/thema.js"></script>
+<link rel="stylesheet" href="../rikoschett/schriften/schriften.css">
 <script>
-  // Hell/Dunkel gilt für alle Spiele: gemeinsame Wahl in localStorage 'spiele-theme', sonst System
-  (function () {
-    var t = null;
-    try { t = localStorage.getItem('spiele-theme') || localStorage.getItem('rikoschett-theme'); } catch (e) {}
-    if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    document.documentElement.setAttribute('data-theme', t);
-    // Demo: einheitliche Oberfläche aller Spiele (nur mit ?demo im Link)
-    if (new URLSearchParams(location.search).has('demo')) document.documentElement.classList.add('ui-neu');
-  })();
+  // Demo: einheitliche Oberfläche aller Spiele (nur mit ?demo im Link)
+  if (new URLSearchParams(location.search).has('demo')) document.documentElement.classList.add('ui-neu');
 </script>
-<link rel="stylesheet" href="schriften/schriften.css">
-<style>
-  /* Pinselschrift der Rummel-Schilder liegt im Rikoschett-Ordner */
-  @font-face{font-family:'Caveat Brush';font-style:normal;font-weight:400;font-display:swap;
-    src:url(../rikoschett/schriften/caveat-brush-400-latin.woff2) format('woff2')}
-  /* Farben wie im Rummel (rummel.css überschreibt sie ohnehin): Hell = Rummel am Tag, Dunkel = Rummel bei Nacht */
-  :root{
-    --desk:#e9d9b4; --paper:#f4e7c9; --sheet:#fdf6e6;
-    --ink:#24182f; --ink-2:#3a2a48; --text-2:#5c4c62; --muted:#7a6b7d;
-    --line:rgba(36,24,47,.13); --line-strong:rgba(36,24,47,.27); --grid:rgba(29,127,140,.11);
-    --p1:#1b7f8c; --p2:#d63b2f; --ease:cubic-bezier(.22,1,.36,1);
-    --scrim:rgba(233,217,180,.66); --hover:rgba(36,24,47,.05); --shadow-1:rgba(60,30,20,.08); --shadow-2:rgba(60,30,20,.16); --shadow-3:rgba(60,30,20,.24);
-    color-scheme:light;
-    --ui:'Mali',system-ui,sans-serif; --brush:'Caveat Brush','Mali',cursive; --marker:var(--brush); --mono:'JetBrains Mono',ui-monospace,monospace;
-  }
-  :root[data-theme="dark"]{
-    --desk:#0e1330; --paper:#151a3b; --sheet:#1b2147;
-    --ink:#fbefd6; --ink-2:#ffffff; --text-2:#c9bfcf; --muted:#9e94ab;
-    --line:rgba(251,239,214,.12); --line-strong:rgba(251,239,214,.25); --grid:rgba(63,195,192,.10); --p1:#3fc3c0; --p2:#ff6a55;
-    --scrim:rgba(14,19,48,.72); --hover:rgba(251,239,214,.06); --shadow-1:rgba(0,0,10,.35); --shadow-2:rgba(0,0,10,.5); --shadow-3:rgba(0,0,10,.6);
-    color-scheme:dark;
-  }
-  html,body{margin:0;height:100%;background:var(--desk);overflow:hidden}
-  /* Zeichenfläche füllt das ganze Fenster; das 16:9-Spielfeld liegt zentriert darin, das Karopapier läuft bis an den Rand */
-  canvas{position:absolute;inset:0;display:block}
-  #menu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--scrim);
-    font-family:var(--ui);color:var(--ink);z-index:5;padding:16px;box-sizing:border-box}
-  #menu[hidden],#menu [hidden]{display:none}
-  /* Karte = Wand einer Bude: Sahne-Lack, unten ein Schatten wie bei den Buden im Startmenü */
-  .card{width:min(560px,100%);background:var(--sheet);border:1px solid var(--line);border-radius:6px;padding:32px;
-    box-shadow:0 2px 0 var(--line-strong),0 26px 34px -18px var(--shadow-3);box-sizing:border-box;
-    animation:enter .32s var(--ease) both;max-height:100%;overflow:auto}
-  @keyframes enter{from{opacity:0;transform:translateY(8px)}}
-  @media (prefers-reduced-motion:reduce){.card{animation:none}}
-  .card h2{margin:0 0 8px;font:400 40px/44px var(--brush)}
-  .card p{margin:0 0 20px;font:400 17px/25px var(--ui);color:var(--text-2)}
-  /* Hauptknopf: roter Jahrmarktsknopf mit Messingrand, der sich beim Klick eindrückt */
-  /* gilt nicht für die Menü-Bausteine aus plan.css (Wahlknöpfe, Los), die bringt rummel.css mit */
-  .card button:where(:not(.plan-chip,.plan-go)){font:700 17px/20px var(--ui);color:var(--r-sahne,#fbf0d9);background:var(--r-rot,#d63b2f);border:0;
-    border-radius:999px;height:44px;padding:0 20px;cursor:pointer;width:100%;
-    box-shadow:inset 0 0 0 2px var(--r-gold,#f0b429),0 4px 0 var(--r-rot-tief,#8f2219);
-    transition:translate .1s var(--ease),box-shadow .1s var(--ease),filter .15s}
-  .card button:where(:not(.plan-chip,.plan-go)):hover{filter:brightness(1.07)}
-  .card button:where(:not(.plan-chip,.plan-go)):active{translate:0 3px;box-shadow:inset 0 0 0 2px var(--r-gold,#f0b429),0 1px 0 var(--r-rot-tief,#8f2219)}
-  .card button:focus-visible,.card input:focus-visible{outline:2px solid var(--r-ring,var(--p1));outline-offset:3px}
-  .card button.secondary{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line-strong)}
-  .card button.secondary:hover{background:var(--hover);filter:none}
-  .card button.secondary:active{box-shadow:inset 0 0 0 1.5px var(--line-strong)}
-  .card button.ghost{width:auto;height:32px;padding:0 4px;margin-top:16px;background:transparent;box-shadow:none;border-radius:6px;
-    color:var(--text-2);font:400 16px var(--ui);display:inline-flex;align-items:center;gap:8px}
-  .card button.ghost:hover{color:var(--ink);background:transparent;filter:none}
-  .card button.ghost:active{translate:none;box-shadow:none}
-  .card .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:-12px -4px 8px}
-  .card .topbar button.ghost{margin:0;height:28px;font-weight:700}
-  /* „‹ Alle Spiele“: kleines Wegweiserschild wie .r-wegweiser in rummel.css */
-  .card a.home{display:inline-flex;align-items:center;gap:6px;padding:4px 14px 4px 12px;border-radius:4px 14px 14px 4px;
-    background:var(--r-schild,#22172f);color:var(--r-birne,#f6e6b9);font:700 14px/20px var(--ui);text-decoration:none;
-    clip-path:polygon(10px 0,100% 0,100% 100%,10px 100%,0 50%);transition:color .15s var(--ease)}
-  .card a.home:hover{color:var(--r-birne-an,#ffc642)}
-  .card a.home:focus-visible{outline:2px solid var(--r-ring,var(--p1));outline-offset:2px;clip-path:none}
-  :root[data-theme="dark"] .card a.home{text-shadow:0 0 6px var(--r-glut,transparent)}
-  #lobby a.home{margin:-12px 0 12px -4px}
-  .stack{display:flex;flex-direction:column;gap:8px}
-  .row{display:flex;gap:8px}
-  .row button{width:auto}
-  .levels button{flex:1}
-  /* Code-Eingabe: der Schlitz am Kassenhäuschen, die Zeichen leuchten wie Birnen */
-  .card input{flex:1;min-width:0;height:44px;box-sizing:border-box;font:500 20px var(--mono);letter-spacing:.3em;text-indent:.3em;
-    text-align:center;text-transform:uppercase;color:var(--r-birne-an,#ffc642);background:var(--r-schild,#22172f);
-    border:2px solid var(--r-schild-rand,#3d2c4d);border-radius:8px;padding:0 12px;outline:none;transition:border-color .15s var(--ease)}
-  .card input::placeholder{color:var(--r-birne,#f6e6b9);opacity:.45;letter-spacing:.3em}
-  .card input:focus{border-color:var(--r-gold,#f0b429)}
-  .or{display:flex;align-items:center;gap:12px;margin:20px 0;color:var(--muted);font-size:15px}
-  .or::before,.or::after{content:'';flex:1;border-top:1.5px dashed var(--line-strong)}
-  /* Der Code: gelbe Eintrittskarte mit Kerben links und rechts */
-  #codeOut{font:500 44px/52px var(--mono);letter-spacing:.2em;text-indent:.2em;text-align:center;color:var(--r-schild,#22172f);
-    margin:8px 0 24px;padding:14px 0;background:var(--r-senf,#f2c230);border-radius:6px;
-    outline:1.5px dashed rgba(34,23,47,.35);outline-offset:-9px;
-    -webkit-mask:radial-gradient(circle at 0 50%,#0000 11px,#000 11.5px) left/51% 100% no-repeat,radial-gradient(circle at 100% 50%,#0000 11px,#000 11.5px) right/51% 100% no-repeat;
-    mask:radial-gradient(circle at 0 50%,#0000 11px,#000 11.5px) left/51% 100% no-repeat,radial-gradient(circle at 100% 50%,#0000 11px,#000 11.5px) right/51% 100% no-repeat}
-  .card p.label{margin:0;font-size:16px;line-height:24px}
-  .card p.label.botlabel{margin:20px 0 8px;font-size:15px;color:var(--muted)}
-  .card p.status{min-height:24px;margin:16px 0 0;font-size:15px;line-height:24px;color:var(--text-2)}
-  .card p.status:empty{margin:0;min-height:0}
-  .card p.hint{font-size:15px;line-height:22px;margin:16px 0 0;padding-top:16px;border-top:1px solid var(--line)}
-  .keys{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:24px;font:400 15px/22px var(--ui);color:var(--text-2)}
-  .keys h3{margin:0 0 4px;font:700 16px/22px var(--ui)}
-  .keys .k1 h3{color:var(--p1)} .keys .k2 h3{color:var(--p2)}
-  kbd{font:500 12px/18px var(--mono);background:var(--paper);border:1px solid var(--line-strong);border-radius:4px;padding:0 5px;color:var(--ink)}
-  /* Kleiner Hell/Dunkel-Knopf oben rechts, auf jeder Seite gleich (Startmenü, Formklau, Rikoschett) */
-  .theme-toggle{position:fixed;top:8px;right:8px;z-index:20;width:36px;height:36px;padding:0;border-radius:50%;
-    display:grid;place-items:center;cursor:pointer;color:var(--text-2);background:var(--sheet);
-    border:1px solid var(--line-strong);box-shadow:0 1px 2px var(--shadow-1);
-    transition:color .15s var(--ease),transform .12s var(--ease)}
-  .theme-toggle:hover{color:var(--ink)}
-  .theme-toggle:active{transform:scale(.94)}
-  .theme-toggle:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
-  .theme-toggle svg{width:18px;height:18px;display:block}
-  /* Demo, einheitlich: Schrift Mali, Grautext, Knöpfe, Tastenkappen und Steuerung wie in den anderen Spielen */
-  :root.ui-neu{--ui:'Mali',system-ui,sans-serif}
-  :root.ui-neu:not([data-theme="dark"]){--muted:#6f665a}
-  .ui-neu .card{width:min(500px,100%)}
-  .ui-neu .card p{font:400 16px/24px var(--ui)}
-  .ui-neu .card button{font:600 15px/20px var(--ui)}
-  .ui-neu .card button.ghost{font:500 15px var(--ui)}
-  .ui-neu .card a.home{font:500 15px/24px var(--ui)}
-  .ui-neu .card .topbar button.ghost{font-weight:600}
-  .ui-neu .card p.label.botlabel{margin:20px 0 8px;font-size:14px;font-weight:600;color:var(--ink)}
-  .more .keys{margin:4px 0 16px;font:400 15px/24px var(--ui)}
-  .more .keys h3{font:600 15px/22px var(--ui)}
-  .more p.hint{margin:0 0 16px;padding:0;border:0}
-  /* Steuerung zum Aufklappen (wie in Hakenschlag) */
-  .more{margin:4px 0 20px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-  .more summary{cursor:pointer;padding:10px 2px;font:600 14px/22px var(--ui);color:var(--ink);list-style:none;
-    display:flex;justify-content:space-between;align-items:center;border-radius:6px}
-  .more summary::-webkit-details-marker{display:none}
-  .more summary::after{content:'+';font:500 18px/1 var(--mono);color:var(--text-2)}
-  .more[open] summary::after{content:'–'}
-  .more summary:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
-  /* Gefechtsplan (plan.css) als Formklau-Bude: oben das Leuchtschild, darunter die türkise Markise mit Klötzchen-Kante,
-     das Blatt bleibt Karopapier. „Wer spielt?“ als Kacheln mit 4×4-Feldern */
-  #menuMain{width:min(940px,100%);padding:0 36px 30px;
-    background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
-    background-size:20px 20px;background-position:-1px -1px}
-  #menuMain h2{position:relative;margin:0 -36px;padding:16px 24px 14px;background:var(--r-schild,#22172f);color:var(--r-birne,#f6e6b9);
-    border-radius:5px 5px 0 0;box-shadow:inset 0 0 0 3px var(--r-schild-rand,#3d2c4d);text-align:center;
-    font-size:58px;line-height:64px;filter:drop-shadow(0 4px 3px var(--shadow-2))}
-  #menuMain h2 .r-schrift{height:72px;width:auto;max-width:100%;margin:0 auto}
-  /* Markise: Streifen Türkis/Sahne, unten Klötzchen wie Viererformen (gleiche Maske wie die Bude im Startmenü) */
-  #menuMain h2::after{content:"";position:absolute;left:0;right:0;top:100%;height:42px;
-    background:linear-gradient(180deg,rgba(0,0,0,.22),transparent 40%),repeating-linear-gradient(90deg,var(--r-tuerkis,#1d8f8a) 0 28px,var(--r-sahne,#fbf0d9) 28px 56px);
-    -webkit-mask:linear-gradient(#000 0 0) top/100% calc(100% - 12px) no-repeat,linear-gradient(90deg,#000 50%,#0000 0) bottom/28px 12px repeat-x;
-    mask:linear-gradient(#000 0 0) top/100% calc(100% - 12px) no-repeat,linear-gradient(90deg,#000 50%,#0000 0) bottom/28px 12px repeat-x}
-  #menuMain .topbar{margin:58px -4px 10px}
-  #menuMain > p:not(.status){max-width:64ch;margin-bottom:6px}
-  #menuMain .plan-step{margin-top:22px;font-size:28px}
-  #menuMain .plan-tile .plan-t{font-size:26px;line-height:1.05}
-  #menuMain .plan-tile{min-height:92px}
-  #menuMain .plan-ic{width:64px;height:44px}
-  #menuMain .more{margin:22px 0 18px}
-  #menuMain .plan-fuss{justify-content:flex-end}
-  #menuMain .stack,#menuMain .botlabel,#menuMain .levels{display:none}
-  .ui-neu kbd{display:inline-block;min-width:0;height:auto;font:500 12px/1 var(--mono);color:var(--ink);background:var(--sheet);
-    border:1px solid var(--line-strong);border-bottom-width:2px;border-radius:4px;padding:3px 6px;box-sizing:border-box}
-</style>
 <script src="lib/peerjs.min.js"></script>
-<!-- Demo: gemeinsames Profil (Name, Farbe) aus dem Rikoschett-Ordner; fehlt die Datei, läuft alles wie bisher -->
+<!-- gemeinsames Profil (Name, Farbe) aus dem Rikoschett-Ordner; fehlt die Datei, läuft alles wie bisher -->
 <script src="../rikoschett/profil.js"></script>
-<!-- Gefechtsplan-Menü, gemeinsam mit den Spielen im Rikoschett-Ordner -->
+<!-- Menü-Bausteine (Schritte, Kacheln, Wahlknöpfe, Los), darüber das Apple-Aussehen der Sammlung (apfel/) -->
 <link rel="stylesheet" href="../rikoschett/plan.css">
-<!-- Rummel: gemeinsames Aussehen aller Spiele (Farben, Leuchtschrift), nach plan.css und plan.js -->
-<link rel="stylesheet" href="../rikoschett/rummel/rummel.css">
+<link rel="stylesheet" href="../rikoschett/apfel/apfel.css">
+<style>
+  /* Formklau im Apple-Look: Menü wie die Einstellungen (Large Title, Kacheln mit blauem Häkchen, Segmented Control,
+     Inset-Listen), die Spielfläche flach in den iOS-Systemfarben auf der Zeichenfläche (Felder und Pool als weiße
+     Karten auf grauem Grund), Online und Ende als Sheet über dem abgedunkelten Spiel.
+     Glas nur auf der Bedienebene: Leiste oben, Los, Anzeigen im Spiel, Sheets. Farben und Bausteine: apfel/apfel.css. */
+  html,body{margin:0;height:100%;background:var(--a-bg);overflow:hidden;font-family:var(--a-schrift);color:var(--a-label)}
+  /* Zeichenfläche füllt das ganze Fenster; das 16:9-Spielfeld liegt zentriert darin, der graue Grund läuft bis an den Rand */
+  canvas{position:absolute;inset:0;display:block}
+  [hidden]{display:none !important}
+
+  /* ---------- Menü: ganze Seite auf grauem Grund, unter der schwebenden Leiste, unten Platz für das Los ---------- */
+  #menu{position:fixed;inset:0;z-index:5;overflow:auto;overscroll-behavior:contain;background:var(--a-bg);box-sizing:border-box;
+    padding:var(--a-leiste-platz) max(20px,env(safe-area-inset-right)) var(--a-los-platz) max(20px,env(safe-area-inset-left))}
+  #menuMain{width:min(960px,100%);margin:0 auto}
+  #menuMain .lead{margin:4px 0 0;max-width:62ch}
+  #menuMain .lead b{font-weight:600;color:var(--a-label)}
+  /* Meldung (Verbindung getrennt …): weiße Fläche unter dem Titel */
+  #menuStatus{display:flex;align-items:center;gap:10px;margin:20px 0 0;padding:12px 16px;border-radius:var(--a-r-klein);background:var(--a-flaeche);
+    font:400 15px/20px var(--a-schrift);letter-spacing:-.24px;color:var(--a-label)}
+  #menuStatus:empty{display:none}
+  /* Wer spielt? Drei Kacheln, darin zwei kleine 4×4-Felder; die Bot-Stufe als Segmented Control in seiner Kachel */
+  #menuMain .plan-tiles{gap:12px}
+  #menuMain .plan-tile{gap:14px;min-height:84px}
+  #menuMain .plan-ic{width:64px;height:36px;overflow:visible}
+  #menuMain .plan-tile .plan-chips{margin-top:6px;flex-wrap:nowrap}
+  :root:root #menuMain .plan-tile .plan-chip.klein{padding:0 8px}
+  /* So geht’s und Steuerung nebeneinander */
+  .fk-spalten{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;align-items:start}
+  .fk-spalten .a-kopf:first-child{margin-top:28px}
+  .how{--a-einzug:60px}
+  .how .a-zeile{align-items:flex-start;font-size:15px;line-height:20px;letter-spacing:-.24px;padding-top:12px;padding-bottom:12px}
+  .how b{font-weight:600}
+  /* Symbol im farbigen Quadrat, wie in den Einstellungen */
+  .fk-sym{display:grid;place-items:center;flex:none;width:30px;height:30px;margin:-5px 0;border-radius:7px;color:#fff;background:var(--f)}
+  .fk-sym svg{width:19px;height:19px;display:block}
+  /* Tasten: Tabelle in einer weißen Gruppe, Spieler 1 und 2 in ihren Farben */
+  .fk-tasten{padding:0 16px}
+  .fk-tasten table{width:100%;border-collapse:collapse;font:400 15px/20px var(--a-schrift);letter-spacing:-.24px}
+  .fk-tasten th{text-align:left;font:600 13px/18px var(--a-schrift);letter-spacing:-.08px;padding:12px 8px 8px 0}
+  .fk-tasten th.s1{color:var(--p1)} .fk-tasten th.s2{color:var(--p2)}
+  .fk-tasten td{padding:10px 8px 10px 0;box-shadow:inset 0 .5px 0 var(--a-trenner);vertical-align:middle}
+  .fk-tasten td:first-child{color:var(--a-label2)}
+  .fk-tasten td:last-child,.fk-tasten th:last-child{padding-right:0}
+  .fk-tasten kbd{display:inline-block;margin:1px 3px 1px 0}
+  #menuMain .a-kopf-fuss{max-width:60ch}
+
+  /* ---------- Sheets über dem Spiel: Online und Ende (.a-sheet über .a-abdunkeln aus apfel.css) ---------- */
+  /* über dem Los (20), unter der Leiste oben (30): Zurück und Hell/Dunkel bleiben bedienbar */
+  #lobby,#ende{position:fixed;inset:0;z-index:25;display:flex;align-items:center;justify-content:center;box-sizing:border-box;overflow:auto;
+    padding:max(68px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
+  .card.a-sheet{width:min(400px,100%);max-height:100%;overflow:auto;margin:auto;padding:24px}
+  .card h2{margin:0 0 20px}
+  .stack{display:flex;flex-direction:column;gap:10px}
+  .card .row{display:flex;gap:10px;align-items:center}
+  .card .row .a-knopf{flex:none;height:44px}
+  /* Code-Feld: groß, nicht proportional, in Großbuchstaben */
+  .card .a-feld{flex:1;min-width:0;font:500 20px/24px var(--a-mono);letter-spacing:.3em;text-indent:.3em;text-align:center;text-transform:uppercase}
+  .card .a-feld::placeholder{font-family:var(--a-schrift);letter-spacing:0;text-indent:0;text-transform:none}
+  .or{display:flex;align-items:center;gap:12px;margin:18px 0}
+  .or::before,.or::after{content:'';flex:1;height:1px;background:var(--a-trenner);transform:scaleY(.5)}
+  /* der Code: groß in Mono auf grauer Füllung */
+  #codeOut{font:600 44px/52px var(--a-mono);letter-spacing:.2em;text-indent:.2em;text-align:center;color:var(--a-label);
+    font-variant-numeric:tabular-nums;margin:10px 0 18px;padding:14px 0;border-radius:18px;background:var(--a-fuell3)}
+  .card .label{margin:0}
+  .card .status{min-height:20px;margin:14px 0 0}
+  .card .status:empty{margin:0;min-height:0}
+  .card .a-knopf.zurueck-esc{margin-top:8px;padding:0 4px;gap:8px}
+  .card .hint{position:relative;margin:14px 0 0;padding-top:14px}
+  .card .hint::before{content:'';position:absolute;left:0;right:0;top:0;height:1px;background:var(--a-trenner);transform:scaleY(.5)}
+  /* Ende: Titel, Stand als Liste wie im Game Center, Noch mal, darunter weitere Wege als blaue Zeilen */
+  #ende .card.a-sheet{width:min(440px,100%)}
+  #ende h2{margin:0 0 2px}
+  #ende .a-sub{margin:0 0 18px}
+  .fk-stand,.wege{border-radius:var(--a-r-klein)}
+  .fk-stand{margin:0 0 20px}
+  .fk-stand .a-zeile{min-height:48px}
+  .fk-stand .fig{display:grid;place-items:center;flex:none;width:24px}
+  .fk-stand .dot{width:12px;height:12px;border-radius:50%;background:var(--pc)}
+  .fk-stand .sieger{font-weight:600}
+  .fk-stand .a-wert{display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+  .fk-stand .a-wert .a-symbol{color:var(--a-orange)}
+  .wege{margin:12px 0 0}
+  .wege .a-zeile{min-height:48px;color:var(--a-blau)}
+  .wege .a-zeile.nav{color:var(--a-label)}
+  .wege .a-zeile.rot{color:var(--a-rot)}
+  .wege .a-zeile kbd{margin-left:auto}
+  .wege .a-zeile.mehr kbd{margin-left:auto;margin-right:0}
+  /* Gruppen im Sheet: hell weiß, dunkel eine Stufe heller als das Sheet */
+  :root[data-theme="dark"] .a-sheet .a-liste{background:var(--a-grau3)}
+
+  @media (max-width:760px){
+    .fk-spalten{grid-template-columns:minmax(0,1fr)}
+  }
+  @media (max-width:600px){
+    #menu{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+    .card.a-sheet{padding:20px 18px}
+  }
+</style>
 <script src="../rikoschett/plan.js"></script>
-<script src="../rikoschett/rummel/rummel.js"></script>
+<script src="../rikoschett/apfel/apfel.js"></script>
 </head>
 <body>
 <canvas id="c"></canvas>
+<!-- Leiste oben: Zurück zu allen Spielen (Ringknauf mit Haus); Hell/Dunkel hängt thema.js oben rechts an. Im laufenden Spiel weg -->
+<div class="a-leiste" id="leiste">
+  <a class="a-zurueck" href="../rikoschett/spiele.html" id="zurueck" aria-label="Alle Spiele">Alle Spiele</a>
+</div>
 <div id="menu">
-  <div class="card" id="menuMain">
-    <h2>Formklau</h2>
-    <div class="topbar">
-      <a class="home r-wegweiser" href="../rikoschett/spiele.html">‹ Alle Spiele</a>
+  <div id="menuMain">
+    <h1 class="a-titel">Formklau</h1>
+    <p class="lead a-sub">Fülle dein 4×4-Feld als Erster. Beide bedienen sich aus <b>demselben Pool</b> in der Mitte, und mit <b>Klauen</b> nimmst du dem anderen die Form direkt aus der Hand.</p>
+    <p id="menuStatus" role="status" aria-live="polite"></p>
+    <div id="planWer"></div>
+    <div class="fk-spalten">
+      <div>
+        <h3 class="a-kopf">So geht’s</h3>
+        <ul class="how a-liste">
+          <li class="a-zeile"><span class="fk-sym" style="--f:var(--a-blau)"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="1.8"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="1.8"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="1.8"/><rect x="13" y="13" width="7.5" height="7.5" rx="1.8" opacity=".45"/></g></svg></span>
+            <span>Fülle dein 4×4-Feld als Erster mit Quadrat, Linie, L und T.</span></li>
+          <li class="a-zeile"><span class="fk-sym" style="--f:var(--a-orange)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3.6c1.9 0 3 .8 4.1 2.6l2.6 4.8c1 1.8 2.2 2.6 4.1 2.6H20M3 17h3.6c1.3 0 2.2-.4 3-1.2M14.3 8.2c.8-.8 1.7-1.2 3-1.2H20M17.6 4.4 20.2 7l-2.6 2.6M17.6 14.4l2.6 2.6-2.6 2.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span>Beide nehmen aus demselben Pool in der Mitte. Alle vier Sekunden wird er neu gemischt.</span></li>
+          <li class="a-zeile"><span class="fk-sym" style="--f:var(--a-rot)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="12.5" y="3" width="8.5" height="8.5" rx="2" fill="currentColor"/><path d="M15.5 14.5v.5a5 5 0 0 1-5 5H5M8 17 5 20l3 3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 -2)"/></svg></span>
+            <span>Mit <b>Klauen</b> nimmst du deinem Gegner die Form aus der Hand. Danach dauert es fünf Sekunden bis zum nächsten Mal.</span></li>
+          <li class="a-zeile"><span class="fk-sym" style="--f:var(--a-gelb)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h10v5.2a5 5 0 0 1-10 0z" fill="currentColor"/><path d="M7 5.5H3.8c0 3 1.4 4.6 3.6 4.9M17 5.5h3.2c0 3-1.4 4.6-3.6 4.9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.6 13.4h2.8l.5 4H10.1zM7.5 18.4h9v2.1h-9z" fill="currentColor"/></svg></span>
+            <span>Wer zuerst drei Runden holt, gewinnt.</span></li>
+        </ul>
+      </div>
+      <div>
+        <h3 class="a-kopf">Steuerung</h3>
+        <div class="a-gruppe fk-tasten">
+          <table>
+            <thead><tr><th><span hidden>Aktion</span></th><th class="s1">Spieler 1</th><th class="s2">Spieler 2</th></tr></thead>
+            <tbody>
+              <tr><td>Bewegen</td><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></td><td><kbd>Pfeiltasten</kbd></td></tr>
+              <tr><td>Drehen</td><td><kbd>Q</kbd><kbd>E</kbd></td><td><kbd>Shift rechts</kbd><kbd>-</kbd></td></tr>
+              <tr><td>Setzen</td><td><kbd>Leertaste</kbd></td><td><kbd>Enter</kbd></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="a-kopf-fuss">Nehmen und Klauen gehen nur mit der Maus: Form im Pool anklicken und aufs Feld klicken oder direkt hinziehen.
+          „Klauen“ über dem Pool klaut, „Feld leeren“ unter deinem Feld räumt nur dein eigenes Feld ab. Rechtsklick oder Mausrad dreht.
+          Zu zweit an einem Rechner gehört die Maus dem Spieler, über dessen Feld sie zuletzt war.</p>
+      </div>
     </div>
-    <p>Fülle dein 4×4-Feld als Erster – mit Quadrat, Linie, L und T. Beide bedienen sich aus <b>demselben Pool</b> in der Mitte:
-      Schnapp dir, was du brauchst, oder was dein Gegner gerade braucht. Mit <b>Klauen</b> nimmst du ihm die Form direkt aus der Hand.
-      Drei Runden gewonnen = Sieg.</p>
-    <div class="stack">
-      <button id="b2p">2 Spieler · eine Tastatur</button>
-      <button id="bonline" class="secondary">Online spielen</button>
-    </div>
-    <p class="label botlabel">Gegen den Bot</p>
-    <div class="row levels">
-      <button class="secondary" data-level="leicht">Leicht</button>
-      <button class="secondary" data-level="mittel">Mittel</button>
-      <button class="secondary" data-level="schwer">Schwer</button>
-      <button class="secondary" data-level="experte">Experte</button>
-    </div>
-    <p class="status" id="menuStatus" aria-live="polite"></p>
-    <div class="keys">
-      <div class="k1"><h3>Spieler 1</h3>
-        <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> bewegen<br>
-        <kbd>Q</kbd> <kbd>E</kbd> drehen<br>
-        <kbd>Leertaste</kbd> setzen</div>
-      <div class="k2"><h3>Spieler 2</h3>
-        <kbd>Pfeiltasten</kbd> bewegen<br>
-        <kbd>Shift rechts</kbd> oder <kbd>-</kbd> drehen<br>
-        <kbd>Enter</kbd> setzen</div>
-    </div>
-    <p class="hint"><b>Nehmen und Klauen gehen nur mit der Maus:</b> Form im Pool anklicken und aufs Feld klicken oder direkt hinziehen.
-      Klick auf „Klauen“ über dem Pool klaut, „Feld leeren“ unter deinem Feld räumt nur dein eigenes Feld ab. Rechtsklick oder Mausrad dreht. Zu zweit an einem Rechner gehört die Maus dem Spieler,
-      über dessen Feld sie zuletzt war.</p>
+    <div class="plan-fuss a-los"><button class="plan-go" id="planLos" type="button"><span class="fk-los">Los</span> <kbd>Leertaste</kbd></button></div>
   </div>
-  <div class="card" id="lobby" hidden>
-    <a class="home r-wegweiser" href="../rikoschett/spiele.html">‹ Alle Spiele</a>
-    <h2>Online spielen</h2>
+</div>
+<!-- Online: Sheet über dem abgedunkelten Menü -->
+<div id="lobby" class="a-abdunkeln" hidden>
+  <div class="card a-sheet" role="dialog" aria-modal="true" aria-labelledby="lobbyTitel">
+    <h2 class="a-titel a-titel1" id="lobbyTitel">Online spielen</h2>
     <div id="lobbyMain">
-      <button id="btnHost">Spiel erstellen</button>
-      <div class="or">oder Code eingeben</div>
+      <button id="btnHost" class="a-knopf breit">Spiel erstellen</button>
+      <div class="or a-fussnote">oder Code eingeben</div>
       <div class="row">
-        <input id="codeIn" maxlength="5" placeholder="Code" aria-label="Code" autocomplete="off" spellcheck="false">
-        <button id="btnJoin" class="secondary">Beitreten</button>
+        <input id="codeIn" class="a-feld" maxlength="5" placeholder="Code" aria-label="Code" autocomplete="off" spellcheck="false">
+        <button id="btnJoin" class="a-knopf zweit">Beitreten</button>
       </div>
     </div>
     <div id="lobbyWait" hidden>
-      <p class="label">Schick deinem Freund diesen Code</p>
+      <p class="label a-sub">Schick deinem Freund diesen Code</p>
       <div id="codeOut">-----</div>
       <div class="stack">
-        <button id="btnLink" hidden>Einladungslink kopieren</button>
-        <button id="btnCopy" class="secondary">Code kopieren</button>
+        <button id="btnLink" class="a-knopf breit" hidden>Einladungslink kopieren</button>
+        <button id="btnCopy" class="a-knopf zweit breit">Code kopieren</button>
       </div>
     </div>
-    <p class="status" id="lobbyStatus" aria-live="polite"></p>
-    <button id="btnBack" class="ghost">Zurück <kbd>Esc</kbd></button>
-    <p class="hint">Dein Freund öffnet den Einladungslink oder gibt den Code im Spiel selbst ein.
+    <p class="status a-fussnote" id="lobbyStatus" aria-live="polite"></p>
+    <button id="btnBack" class="a-knopf text zurueck-esc">Zurück <kbd>Esc</kbd></button>
+    <p class="hint a-fussnote">Dein Freund öffnet den Einladungslink oder gibt den Code im Spiel selbst ein.
       Online steuert jeder sein eigenes Feld mit beiden Tastenbelegungen oder mit der Maus.</p>
+  </div>
+</div>
+<!-- Ende des Spiels: Sheet über der letzten Runde -->
+<div id="ende" class="a-abdunkeln" hidden>
+  <div class="card a-sheet" role="dialog" aria-modal="true" aria-labelledby="endeTitel">
+    <h2 class="a-titel a-titel1" id="endeTitel"></h2>
+    <p class="a-sub" id="endeText"></p>
+    <ul class="a-liste fk-stand" id="endeStand"></ul>
+    <button id="btnNochmal" class="a-knopf breit" type="button">Noch mal <kbd>Leertaste</kbd></button>
+    <div class="a-liste wege">
+      <a class="a-zeile" href="#" id="btnZurLobby" hidden>Zur Lobby <kbd>L</kbd></a>
+      <a class="a-zeile" href="#" id="btnWeg"></a>
+    </div>
   </div>
 </div>
 <script>
@@ -250,52 +221,46 @@ function resize() {
 const view = () => ({ x: -VX / scale, y: -VY / scale, w: cv.width / dpr / scale, h: cv.height / dpr / scale });
 addEventListener('resize', resize); resize();
 
-// ---- Farben: Rummel am Tag (hell) und Rummel bei Nacht (dunkel), dieselben Werte wie in rummel.css.
-// Die Wahl gilt für alle Spiele (localStorage 'spiele-theme'). ----
-// neutral: Formen im gemeinsamen Pool sind rohes Holz, erst beim Spieler werden sie bunt lackiert;
-// shade/veil: RGB für Schatten und Schleier; badRgb: „passt nicht“ als RGB;
-// holz: Rahmen um die Felder; schild … glutAn: Leuchtschilder mit Glühbirnen; tuerkis/sahne: Markise
-const THEMES = {
-  light: {
-    paper: '#f4e7c9', sheet: '#fdf6e6', ink: '#24182f', text2: '#5c4c62', muted: '#7a6b7d', line: 'rgba(36,24,47,0.13)', bad: '#c62d1f', badRgb: '198,45,31',
-    shade: '36,24,47', veil: '253,246,230', cellBg: '#fffaf0', grid: 'rgba(29,127,140,0.11)', gloss: 'rgba(255,255,255,0.3)',
-    neutral: { c: '#dcae6e', ink: '#8d5f2e' },
-    p: [{ c: '#1b7f8c', ink: '#11545d', rgb: '27,127,140' }, { c: '#d63b2f', ink: '#9a2219', rgb: '214,59,47' }],
-    holz: '#b5733d', holz2: '#9a5c2c', schild: '#22172f', schildRand: '#3d2c4d', gold: '#f0b429', tuerkis: '#1d8f8a', sahne: '#fbf0d9',
-    birne: '#f6e6b9', birneAn: '#ffc642', kern: '#fff7dc', fassung: 'rgba(251,240,217,0.16)', glut: 'rgba(255,186,60,0)', glutAn: 'rgba(255,170,40,0.55)',
-  },
-  dark: {
-    paper: '#151a3b', sheet: '#1b2147', ink: '#fbefd6', text2: '#c9bfcf', muted: '#9e94ab', line: 'rgba(251,239,214,0.12)', bad: '#ff6a4a', badRgb: '255,106,74',
-    shade: '251,239,214', veil: '27,33,71', cellBg: '#232a58', grid: 'rgba(63,195,192,0.10)', gloss: 'rgba(255,255,255,0.22)',
-    neutral: { c: '#b98a56', ink: '#efd2a4' },
-    p: [{ c: '#3fc3c0', ink: '#b4ecea', rgb: '63,195,192' }, { c: '#ff6a55', ink: '#ffc4b9', rgb: '255,106,85' }],
-    holz: '#6e3c22', holz2: '#552c17', schild: '#22172f', schildRand: '#3d2c4d', gold: '#f0b429', tuerkis: '#1d8f8a', sahne: '#fbf0d9',
-    birne: '#ffd36a', birneAn: '#ffe08a', kern: '#fffbea', fassung: 'rgba(255,236,190,0.10)', glut: 'rgba(255,184,64,0.55)', glutAn: 'rgba(255,196,80,0.95)',
-  },
-};
-// ---- Demo: Profil (../rikoschett/profil.js) – Name und Farbe je Spieler ----
+// ---- Farben: iOS-Systemfarben aus Apfel (../rikoschett/apfel/apfel.js), Hell und Dunkel (anthrazit).
+// Die Wahl gilt für alle Spiele (thema.js, localStorage 'spiele-theme'). ----
+// Je Thema alle Felder von Apfel.FARBEN (bg, flaeche, label, label2, fuell3, blau, rot …), dazu:
+// p: Spieler 1 und 2 (Blau und Rot, wie --p1/--p2); neutral: Formen im gemeinsamen Pool gehören noch niemandem und
+// sind grau, erst beim Spieler bekommen sie seine Farbe; veil: RGB des Grunds für den Schleier unter Ansagen;
+// badRgb: „passt nicht“ (Rot) als RGB; karte: Schatten unter den weißen Karten (Felder, Pool)
+// ---- Profil (../rikoschett/profil.js): Name und Farbe je Spieler ----
 let PF = window.Profil || null;
-// Töne je Farbschlüssel: c = Figur, ink = Schrift; Blau und Rot sind genau die heutigen Spielerfarben
+const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(',');
+// Hex-Farbe zu Weiß oder Schwarz hin mischen (t = Anteil)
+const mischen = (h, ziel, t) => '#' + [1, 3, 5].map(i => {
+  const v = parseInt(h.slice(i, i + 2), 16);
+  return ('0' + Math.round(v + ((ziel === 'w' ? 255 : 0) - v) * t).toString(16)).slice(-2);
+}).join('');
+// Töne je Farbschlüssel aus Apfel.TOENE: c = Fläche (Kästchen, Figur), ink = Schrift und Kanten, eine Spur kräftiger
+// (hell dunkler, dunkel heller); Blau und Rot sind genau Spieler 1 und 2
 const PF_TOENE = (() => {
-  const H = {
-    // Grün und Lila wie Spieler 3 und 4 im Rummel (rummel.css)
-    light: { gruen: ['#4f8a2b', '#365f1c'], orange: ['#d98612', '#9a5c0a'], lila: ['#7d3c8c', '#5a2a66'], pink: ['#cc4f8a', '#9c3566'], gelb: ['#a89000', '#6e5f00'], braun: ['#8a5a3b', '#6b442c'] },
-    dark:  { gruen: ['#8fd35e', '#cdeeb2'], orange: ['#f0a040', '#f8d1a0'], lila: ['#c98ae0', '#ead0f3'], pink: ['#f28cba', '#f9c6dd'], gelb: ['#e6d25a', '#f3e9ad'], braun: ['#c4946a', '#e2cab5'] },
-  };
-  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(',');
   const o = {};
   for (const th of ['light', 'dark']) {
-    o[th] = { blau: THEMES[th].p[0], rot: THEMES[th].p[1] };
-    for (const [k, [c, ink]] of Object.entries(H[th])) o[th][k] = { c, ink, rgb: rgb(c) };
+    o[th] = {};
+    for (const [k, c] of Object.entries(Apfel.TOENE[th])) o[th][k] = { c, ink: th === 'dark' ? mischen(c, 'w', 0.25) : mischen(c, 's', 0.2), rgb: hexRgb(c) };
   }
   return o;
 })();
-const FARB_REIHE = ['blau', 'rot', 'gruen', 'orange', 'lila', 'pink', 'gelb', 'braun'];
-let TH = null, themeName = 'light', PAPER, SHEET, INK, TEXT2, MUTED, LINE, BAD, NEUTRAL, COLORS;
+const THEMES = {};
+for (const th of ['light', 'dark']) {
+  const F = Apfel.FARBEN[th];
+  THEMES[th] = {
+    ...F, p: [PF_TOENE[th].blau, PF_TOENE[th].rot],
+    neutral: th === 'dark' ? { c: '#8E8E93', ink: '#AEAEB2' } : { c: '#AEAEB2', ink: '#8E8E93' },
+    veil: th === 'dark' ? '28,28,30' : '242,242,247', badRgb: hexRgb(F.rot),
+    karte: th === 'dark' ? 'rgba(0,0,0,0)' : 'rgba(0,0,0,0.07)',
+  };
+}
+const FARB_REIHE = Apfel.REIHE;
+let TH = null, themeName = 'light', BG, FLAECHE, INK, TEXT2, MUTED, LINE, BAD, NEUTRAL, COLORS;
 function applyTheme(name) {
   const old = TH;
   themeName = name === 'dark' ? 'dark' : 'light'; TH = THEMES[themeName];
-  ({ paper: PAPER, sheet: SHEET, ink: INK, text2: TEXT2, muted: MUTED, line: LINE, bad: BAD, neutral: NEUTRAL, p: COLORS } = TH);
+  ({ bg: BG, flaeche: FLAECHE, label: INK, label2: TEXT2, grau: MUTED, trenner: LINE, rot: BAD, neutral: NEUTRAL, p: COLORS } = TH);
   document.documentElement.dataset.theme = themeName;
   if (!old || old === TH) return;
   // laufendes Spiel umfärben: Spieler, fliegende Formen, Partikel, Schriftzüge
@@ -308,45 +273,15 @@ function applyTheme(name) {
   for (const q of particles) q.c = re(q.c);
   for (const f of floats) f.c = re(f.c);
 }
-const darkQuery = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
-function storedTheme() {
-  let t = null;
-  try { t = localStorage.getItem('spiele-theme') || localStorage.getItem('rikoschett-theme'); } catch (e) {}
-  return t === 'dark' || t === 'light' ? t : null;
-}
-const preferredTheme = () => storedTheme() || (darkQuery && darkQuery.matches ? 'dark' : 'light');
-function toggleTheme() {
-  const next = themeName === 'dark' ? 'light' : 'dark';
-  try { localStorage.setItem('spiele-theme', next); } catch (e) {}
-  applyTheme(next);
-}
-applyTheme(preferredTheme());
-// Kleiner Hell/Dunkel-Knopf oben rechts: Mond = Dunkel einschalten, Sonne = Hell einschalten.
-// Folgt data-theme auf <html>, also auch Umschaltungen aus anderen Tabs.
-(() => {
-  const svg = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
-  const MOON = svg('<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>');
-  const SUN = svg('<circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v2.5M12 20v2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M1.5 12H4M20 12h2.5M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/>');
-  const b = document.createElement('button');
-  b.type = 'button'; b.className = 'theme-toggle';
-  const sync = () => {
-    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
-    const label = dark ? 'Hellmodus einschalten' : 'Dunkelmodus einschalten';
-    b.innerHTML = dark ? SUN : MOON; b.setAttribute('aria-label', label); b.title = label;
-  };
-  // blur: sonst löst die Leertaste im Spiel den Knopf noch einmal aus
-  b.addEventListener('click', () => { toggleTheme(); b.blur(); });
-  new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-  document.body.appendChild(b); sync();
-})();
-// in einem anderen Spiel umgeschaltet (anderer Tab, oder per Zurück-Taste wiederhergestellte Seite)
-addEventListener('storage', e => { if (e.key === 'spiele-theme') applyTheme(preferredTheme()); });
-addEventListener('pageshow', () => { if (preferredTheme() !== themeName) applyTheme(preferredTheme()); });
-if (darkQuery && darkQuery.addEventListener) darkQuery.addEventListener('change', () => { if (!storedTheme()) applyTheme(preferredTheme()); });
-// Schriften wie im Rummel: Mali für alles, Caveat Brush für gemalte Schilder, JetBrains Mono für Punktestände
-const UI = "'Mali',system-ui,sans-serif", MARKER = "'Caveat Brush','Mali',cursive", MONO = "'JetBrains Mono',ui-monospace,monospace";
+// Hell/Dunkel: thema.js wählt (gemeinsam für alle Spiele, sonst das System) und ruft beim Wechsel Thema.anwenden auf,
+// auch bei Wechseln aus anderen Tabs. Der runde Knopf oben rechts (Mond/Sonne aus apfel.js) liegt direkt in body.
+Thema.anwenden = applyTheme;
+applyTheme(Thema.aktuell());
+const themaKnopf = Thema.knopf();
+// Schriften auf der Zeichenfläche: SF auf Apple-Geräten, sonst Inter; Zahlen und Codes in SF Mono bzw. JetBrains Mono
+const UI = Apfel.SCHRIFT, MONO = 'ui-monospace, "SF Mono", "JetBrains Mono", monospace';
 // Die Zeichenfläche lädt Schriften nicht selbst an
-if (document.fonts && document.fonts.load) for (const f of ["400 20px 'Caveat Brush'", "700 16px 'Mali'", "400 16px 'Mali'", "500 16px 'JetBrains Mono'"]) document.fonts.load(f).catch(() => {});
+if (document.fonts && document.fonts.load) for (const f of ['400 16px Inter', '600 16px Inter', '700 16px Inter', "500 16px 'JetBrains Mono'"]) document.fonts.load(f).catch(() => {});
 // Weniger Bewegung eingestellt: nichts pulsiert, wackelt oder läuft von selbst
 const ruhigQuery = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 const ruhig = () => !!(ruhigQuery && ruhigQuery.matches);
@@ -414,47 +349,33 @@ function pieceMask(q, x, y) { let m = 0; for (const [cx, cy] of q.cells) m |= 1 
 // Demo-Schalter: ?demo im Link schaltet Neues ein, das noch nicht fest im Spiel ist (zurzeit: C und E im Pool).
 // Online entscheidet der Host; der Gast bekommt den Schalter mit jedem Schnappschuss.
 let DEMO = new URLSearchParams(location.search).has('demo');
-// Demo, einheitlich: Beschriftungen wie in den anderen Spielen, Steuerung zum Aufklappen
+// Demo, einheitlich: Ansagen ohne Ausrufezeichen wie in den anderen Spielen
 const UI_NEU = document.documentElement.classList.contains('ui-neu');
-if (UI_NEU) {
-  document.getElementById('bonline').textContent = 'Online';
-  document.querySelector('#lobby h2').textContent = 'Online';
-}
-// Menü als Gefechtsplan (plan.css/plan.js); die Steuerung klappt auf
+// Menü wie die Einstellungen (plan.css/plan.js mit apfel.css): „Wer spielt?“ als drei Kacheln mit blauem Häkchen,
+// die Bot-Stufe als Segmented Control in seiner Kachel, Los in der schwebenden Glasleiste unten rechts.
 {
-  // Titel als Leuchtschild der Bude (rummel.js), hier immer an; ohne rummel.js bleibt er als Text stehen
-  if (window.Rummel) { const h = document.querySelector('#menuMain h2'); Rummel.lichter(h); h.classList.add('r-hell'); }
-  const keys = document.querySelector('#menuMain .keys'), hint = document.querySelector('#menuMain p.hint');
-  const more = document.createElement('details'); more.className = 'more';
-  more.innerHTML = '<summary>Steuerung</summary>';
-  keys.before(more); more.append(keys); if (hint) more.append(hint);
-  // Gefechtsplan (plan.css/plan.js): „Wer spielt?“ als drei Kacheln, die Bot-Stufe gleich in seiner Kachel, Los unten rechts.
-  // Die alten Knöpfe bleiben versteckt im Blatt (Tests und Tastatur-Fokus finden sie weiter).
-  const feld = (x, c, zellen) => `<rect x="${x}" y="4" width="28" height="28" rx="2" fill="none" stroke="var(--ink)" stroke-width="1.5"/>` +
-    zellen.map(([cx, cy]) => `<rect x="${x + 1.5 + cx * 6.25}" y="${5.5 + cy * 6.25}" width="6.25" height="6.25" fill="${c}"/>`).join('');
+  // kleines 4×4-Feld: graue Fläche, darin die gelegten Kästchen als abgerundete Quadrate
+  const feld = (x, c, zellen) => `<rect x="${x}" y="4" width="28" height="28" rx="6" fill="var(--a-fuell3)"/>` +
+    zellen.map(([cx, cy]) => `<rect x="${x + 2.5 + cx * 5.9}" y="${6.5 + cy * 5.9}" width="5.1" height="5.1" rx="1.3" fill="${c}"/>`).join('');
   const A = [[0, 0], [1, 0], [0, 1], [1, 1], [0, 3], [1, 3], [2, 3], [3, 3]], B = [[0, 0], [1, 0], [2, 0], [1, 1], [3, 2], [3, 3]];
   const WER = {
     '2p': ['Zu zweit', 'eine Tastatur, zwei Felder', feld(2, 'var(--p1)', A) + feld(34, 'var(--p2)', B)],
-    bot: ['Gegen den Bot', '', feld(2, 'var(--p1)', A) + feld(34, 'var(--muted)', B)],
-    online: ['Online', 'mit einem Freund über einen Code', '<path d="M18 4Q32-8 46 4" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 4" fill="none"/>' + feld(2, 'var(--p1)', A) + feld(34, 'var(--p2)', B)],
+    bot: ['Gegen den Bot', '', feld(2, 'var(--p1)', A) + feld(34, 'var(--a-grau)', B)],
+    online: ['Online', 'mit einem Freund über einen Code', '<path d="M16 4Q32-9 48 4" stroke="var(--a-label3)" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="2 4" fill="none"/>' + feld(2, 'var(--p1)', A) + feld(34, 'var(--p2)', B)],
   };
   const STUFEN = [['leicht', 'Leicht'], ['mittel', 'Mittel'], ['schwer', 'Schwer'], ['experte', 'Experte']];
   let wer = 'bot';
   try { wer = WER[localStorage.getItem('formklau-wer')] ? localStorage.getItem('formklau-wer') : 'bot'; } catch (e) {}
-  const plan = document.createElement('div');
-  plan.innerHTML = `<h3 class="plan-step"><i>1</i>Wer spielt?</h3><div class="plan-tiles" style="--n:3">${Object.entries(WER).map(([k, [t, sub, bild]]) =>
-    `<div class="plan-tile" role="button" tabindex="0" data-plan="wer" data-plan-key="${k}" data-wer="${k}"><svg class="plan-ic" viewBox="0 0 64 36" aria-hidden="true">${bild}</svg>
-      <span><span class="plan-t">${t}</span>${k === 'bot' ? `<span class="plan-chips" style="margin-top:6px">${STUFEN.map(([v, n]) =>
-        `<button class="plan-chip klein" type="button" data-stufe="${v}">${n}</button>`).join('')}</span>` : `<span class="plan-s">${sub}</span>`}</span></div>`).join('')}</div>`;
-  const fuss = document.createElement('div'); fuss.className = 'plan-fuss';
-  fuss.innerHTML = '<button class="plan-go" id="planLos" type="button">Los <kbd>Leertaste</kbd></button>';
   const menuMain = document.getElementById('menuMain');
-  document.getElementById('menuStatus').before(...plan.childNodes);
-  menuMain.querySelector('.more').after(fuss);
+  document.getElementById('planWer').outerHTML = `<h3 class="plan-step"><i>1</i>Wer spielt?</h3><div class="plan-tiles" style="--n:3">${Object.entries(WER).map(([k, [t, sub, bild]]) =>
+    `<div class="plan-tile" role="button" tabindex="0" data-plan="wer" data-plan-key="${k}" data-wer="${k}"><svg class="plan-ic" viewBox="0 0 64 36" aria-hidden="true">${bild}</svg>
+      <span><span class="plan-t">${t}</span>${k === 'bot' ? `<span class="plan-chips">${STUFEN.map(([v, n]) =>
+        `<button class="plan-chip klein" type="button" data-stufe="${v}">${n}</button>`).join('')}</span>` : `<span class="plan-s">${sub}</span>`}</span></div>`).join('')}</div>`;
   const zeigen = () => {
     menuMain.querySelectorAll('[data-wer]').forEach(b => b.setAttribute('aria-pressed', b.dataset.wer === wer));
     menuMain.querySelectorAll('[data-stufe]').forEach(c => c.setAttribute('aria-pressed', c.dataset.stufe === botLevel));
-    document.getElementById('planLos').firstChild.textContent = wer === 'online' ? 'Spiel erstellen ' : 'Los ';
+    // eigenes Feld für die Aufschrift: in der Demo hängt plan.js vor den Text noch eine Zeichnung in den Knopf
+    document.querySelector('#planLos .fk-los').textContent = wer === 'online' ? 'Spiel erstellen' : 'Los';
   };
   const waehlen = k => { wer = k; try { localStorage.setItem('formklau-wer', k); } catch (e) {} zeigen(); };
   menuMain.addEventListener('click', e => {
@@ -866,8 +787,15 @@ function keyAction(k, c) {
   return null; // Formen aus dem Pool nimmt man nur mit der Maus
 }
 addEventListener('keydown', e => {
+  // Knöpfe und Zeilen im Ende-Sheet lösen mit Leertaste und Enter selbst aus
+  if (e.target instanceof Element && e.target.closest('#ende') && ['Space', 'Enter', 'NumpadEnter'].includes(e.code)) return;
   if (state === 'menu') {
     if (e.code === 'Escape' && !$('lobby').hidden) closeLobby();
+    // Leertaste oder Enter startet, auch wenn nichts den Fokus hat (Los bekommt ihn nicht mehr von selbst, damit
+    // beim Öffnen kein Fokusring um die Los-Leiste steht)
+    else if ((e.code === 'Space' || e.code === 'Enter') && $('lobby').hidden && !e.repeat && (e.target === document.body || e.target === document.documentElement)) {
+      e.preventDefault(); $('planLos').click();
+    }
     return;
   }
   if (e.code === 'Escape') { if (net) leaveOnline(''); else showMenu(); return; }
@@ -902,7 +830,6 @@ function mouseOwner() {
 }
 function canvasPos(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left - VX) / scale, (e.clientY - r.top - VY) / scale]; }
 function hitTest(x, y) {
-  for (const c of chrome) if (x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h) return { kind: 'chrome', code: c.code };
   for (let side = 0; side < 2; side++) {
     const bx = BX[side];
     if (x >= bx && x < bx + BOARD && y >= BOARD_Y && y < BOARD_Y + BOARD)
@@ -935,7 +862,7 @@ cv.addEventListener('mousemove', e => {
   if (!net && mode !== 'bot' && (h.kind === 'board' || h.kind === 'steal')) mouseSide = h.side;
   const pl = state === 'play' ? hitPlayer(h) : null;
   if (pl && h.kind === 'board') aimAt(pl, h);
-  cv.style.cursor = drag ? 'grabbing' : h.kind === 'chrome' ? 'pointer'
+  cv.style.cursor = drag ? 'grabbing'
     : pl && ((h.kind === 'slot' && pool[h.i] && pool[h.i].p) || (h.kind === 'steal' && pl.stealCd <= 0) || (h.kind === 'reset' && pl.filled > 0)) ? 'pointer'
     : state === 'matchEnd' && stateT <= 1.6 ? 'pointer' : 'default';
 });
@@ -943,7 +870,6 @@ cv.addEventListener('mouseleave', () => { hover = null; });
 cv.addEventListener('mousedown', e => {
   initAudio();
   const [x, y] = canvasPos(e), h = hitTest(x, y);
-  if (h.kind === 'chrome') { if (e.button === 0) { if (h.code === 'home') goHome(); else if (h.code === 'lobby') toLobby(); } return; }
   if (state === 'matchEnd' && stateT <= 1.6 && e.button === 0) { rematch(); return; }
   if (state !== 'play') return;
   if (e.button === 2) {
@@ -1083,7 +1009,10 @@ function update(dt) {
 }
 
 // ---- Zeichnen ----
+// Flach wie eine Apple-App: grauer Grund, Felder und Pool als weiße Karten (dunkel #2C2C2E), Kästchen als abgerundete
+// Quadrate in der Spielerfarbe. Glas (Apfel.glas) nur auf der Bedienebene: Namen und Punkte oben, Ansagen, Zählen.
 function rr(x, y, w, h, r) {
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
   ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
   ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
@@ -1091,247 +1020,151 @@ function text(s, x, y, size, color, font = UI, align = 'center', weight = 400) {
   ctx.font = `${weight} ${size}px ${font}`; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = 'middle';
   ctx.fillText(s, x, y);
 }
-// Schrift auf einer Fläche in Spielerfarbe: Sahne oder Schildschwarz, je nachdem was sich besser abhebt
+// Schatten in Spielkoordinaten (die Zeichenfläche rechnet Unschärfe und Versatz sonst in Bildschirmpixeln)
+function schatten(farbe, blur, dy) { const k = scale * dpr; ctx.shadowColor = farbe; ctx.shadowBlur = blur * k; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = dy * k; }
+function ohneSchatten() { ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; }
+// Weiße Karte (Feld, Pool): flach, große Radien, weicher Schatten nur im Hellen
+function karte(x, y, w, h, r, heben = 0) {
+  ctx.save();
+  schatten(TH.karte, 24 + heben * 8, 6 + heben * 3);
+  rr(x, y, w, h, r); ctx.fillStyle = FLAECHE; ctx.fill();
+  ctx.restore();
+}
+// Schrift auf einer Fläche in Spielerfarbe: Weiß oder fast Schwarz, je nachdem was sich besser abhebt
 const AUF = new Map();
 function schriftAuf(hex) {
   if (!AUF.has(hex)) {
     const lum = h => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(c => c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
     const L = /^#[0-9a-f]{6}$/i.test(hex) ? lum(hex) : 0.2;
-    AUF.set(hex, (L + 0.05) / (lum('#22172f') + 0.05) > (lum('#fff8ea') + 0.05) / (L + 0.05) ? '#22172f' : '#fff8ea');
+    // Weiß gewinnt bis knapp unter Gleichstand, wie bei den farbigen Knöpfen in iOS
+    AUF.set(hex, (L + 0.05) / (lum('#1c1c1e') + 0.05) > 1.25 * (1.05 / (L + 0.05)) ? '#1C1C1E' : '#FFFFFF');
   }
   return AUF.get(hex);
 }
-const SCHATTEN = 'rgba(16,8,26,0.24)';
-// Ein Kästchen als lackierter Holzklotz vom Jahrmarkt: Schatten, Fläche, helle Fase oben links, dunkle unten rechts.
-// geist: durchscheinende Vorschau ohne Schatten; maser: rohes Holz mit Maserung (Formen im Pool gehören noch niemandem)
-function drawCell(x, y, s, color, ink, alpha = 1, grow = 0, geist = false, maser = false) {
-  const pad = Math.max(1.5, s * 0.05) - grow * s * 0.12, x0 = x + pad, y0 = y + pad, w = s - pad * 2, r = s * 0.12;
-  const b = Math.max(1.5, w * 0.13);
+// Ein Kästchen: abgerundetes Quadrat in der Farbe, flach. grow: kurz größer beim Setzen;
+// geist: Vorschau, wo die Form in der Hand landet (zart gefüllt, Rand in der Farbe)
+function drawCell(x, y, s, color, ink, alpha = 1, grow = 0, geist = false) {
+  const pad = Math.max(1.5, s * 0.035) - grow * s * 0.12, x0 = x + pad, y0 = y + pad, w = s - pad * 2, r = s * (s > 60 ? 0.14 : 0.2);
   ctx.globalAlpha = alpha;
-  if (!geist && alpha > 0.5) { rr(x0 + s * 0.03, y0 + s * 0.045, w, w, r); ctx.fillStyle = SCHATTEN; ctx.fill(); }
-  rr(x0, y0, w, w, r); ctx.fillStyle = color; ctx.fill();
-  ctx.save(); ctx.clip();
-  ctx.fillStyle = TH.gloss;
-  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + w, y0); ctx.lineTo(x0 + w - b, y0 + b); ctx.lineTo(x0 + b, y0 + b);
-  ctx.lineTo(x0 + b, y0 + w - b); ctx.lineTo(x0, y0 + w); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = 'rgba(16,8,26,0.2)';
-  ctx.beginPath(); ctx.moveTo(x0 + w, y0); ctx.lineTo(x0 + w, y0 + w); ctx.lineTo(x0, y0 + w); ctx.lineTo(x0 + b, y0 + w - b);
-  ctx.lineTo(x0 + w - b, y0 + w - b); ctx.lineTo(x0 + w - b, y0 + b); ctx.closePath(); ctx.fill();
-  if (maser) {
-    const v = Math.sin(x * 0.37 + y * 0.71) * 0.08;
-    ctx.strokeStyle = 'rgba(96,52,18,0.22)'; ctx.lineWidth = Math.max(0.8, s * 0.025); ctx.beginPath();
-    for (const f of [0.36 + v, 0.64 - v]) {
-      ctx.moveTo(x0, y0 + w * f); ctx.bezierCurveTo(x0 + w * 0.35, y0 + w * (f - 0.1), x0 + w * 0.6, y0 + w * (f + 0.1), x0 + w, y0 + w * (f - 0.03));
-    }
-    ctx.stroke();
+  rr(x0, y0, w, w, r);
+  if (geist) {
+    ctx.globalAlpha = alpha * 0.28; ctx.fillStyle = color; ctx.fill();
+    ctx.globalAlpha = alpha; rr(x0 + 1.25, y0 + 1.25, w - 2.5, w - 2.5, r - 1); ctx.lineWidth = 2.5; ctx.strokeStyle = color; ctx.stroke();
+  } else {
+    ctx.fillStyle = color; ctx.fill();
+    // zarte Lichtkante oben, damit gleichfarbige Kästchen nebeneinander nicht zu einer Fläche verschwimmen
+    if (s > 20) { rr(x0 + 0.75, y0 + 0.75, w - 1.5, w - 1.5, r - 0.75); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.stroke(); }
   }
-  ctx.restore();
-  ctx.lineWidth = Math.max(1, s * 0.03); ctx.strokeStyle = ink; rr(x0, y0, w, w, r); ctx.stroke();
   ctx.globalAlpha = 1;
 }
-function drawPiece(p, x, y, s, color, ink, alpha = 1, maser = false) { for (const [cx, cy] of p.cells) drawCell(x + cx * s, y + cy * s, s, color, ink, alpha, 0, false, maser); }
-
-// ---- Leuchtschrift auf der Zeichenfläche: dieselben Glühbirnen wie Rummel.lichter (rummel.js), hier gemalt ----
-// Die Lage der Birnen kommt aus Rummel.lichterHTML; fehlt rummel.js, steht der Text in Pinselschrift da.
-const LICHT = new Map();
-function lichtPunkte(t, rahmen, breite) {
-  const key = t + '|' + rahmen + '|' + breite;
-  if (LICHT.has(key)) return LICHT.get(key);
-  let L = null;
-  if (window.Rummel && Rummel.lichterHTML) {
-    // „Bot · Mittel“: der Punkt hat keine Birnen, als Strich liest es sich besser
-    const svg = Rummel.lichterHTML(t.replace(/\s*·\s*/g, ' - '), { rahmen, breite }), vb = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg);
-    if (vb) {
-      L = { w: +vb[1], h: +vb[2], an: [], aus: [], kette: [[], [], []] };
-      for (const m of svg.matchAll(/<circle ([^>]*)\/>/g)) {
-        const a = m[1], x = +(/cx="([\d.]+)"/.exec(a) || [0, 0])[1], y = +(/cy="([\d.]+)"/.exec(a) || [0, 0])[1], k = /class="(\w+)"/.exec(a);
-        if (!k) L.aus.push([x, y]); else if (k[1] === 'b') L.an.push([x, y]); else L.kette[+k[1].slice(1) % 3].push([x, y]);
-      }
-    }
-  }
-  LICHT.set(key, L);
-  return L;
-}
-function birnen(pts, ox, oy, k, r) {
-  ctx.beginPath();
-  for (const [x, y] of pts) { const X = ox + x * k, Y = oy + y * k; ctx.moveTo(X + r, Y); ctx.arc(X, Y, r, 0, Math.PI * 2); }
-  ctx.fill();
-}
-// Leuchtschild: dunkler Kasten mit Birnenschrift, mittig bei (cx, cy), höchstens maxW × maxH groß.
-// o.hell: Birnen an (sonst glimmen sie nur), o.an: 0…1 wie weit sie von links schon eingeschaltet sind,
-// o.rahmen: Birnen außen herum, o.lauf: dort läuft das Licht, o.ring: farbiger Rand (Farbe des Siegers)
-function drawSchild(t, cx, cy, maxW, maxH, o = {}) {
-  const L = lichtPunkte(t, !!o.rahmen, o.breite || 0), pad = o.pad || 10;
-  const k = L ? Math.min((maxW - pad * 2) / L.w, (maxH - pad * 2) / L.h) : 1;
-  const w = L ? L.w * k + pad * 2 : maxW, h = L ? L.h * k + pad * 2 : maxH, x0 = cx - w / 2, y0 = cy - h / 2;
-  if (o.ring) { rr(x0 - 5, y0 - 5, w + 10, h + 10, 13); ctx.fillStyle = o.ring; ctx.fill(); }
-  rr(x0, y0, w, h, 8); ctx.fillStyle = TH.schild; ctx.fill();
-  rr(x0 + 1.5, y0 + 1.5, w - 3, h - 3, 7); ctx.lineWidth = 3; ctx.strokeStyle = TH.schildRand; ctx.stroke();
-  if (!L) { text(t, cx, cy + 2, h * 0.55, o.hell ? TH.birneAn : TH.birne, MARKER); return; }
-  const ox = x0 + pad, oy = y0 + pad, px = scale * dpr;
-  ctx.fillStyle = TH.fassung; birnen(L.aus, ox, oy, k, 1.3 * k);
-  const grenze = o.an == null ? Infinity : o.an * L.w;
-  const an = grenze === Infinity ? L.an : L.an.filter(p => p[0] <= grenze);
-  if (an.length < L.an.length) { ctx.globalAlpha = 0.14; ctx.fillStyle = TH.birne; birnen(L.an.filter(p => p[0] > grenze), ox, oy, k, 3.4 * k); ctx.globalAlpha = 1; }
-  ctx.save();
-  ctx.shadowColor = o.hell ? TH.glutAn : TH.glut; ctx.shadowBlur = (o.hell ? 9 : 6) * px;
-  ctx.fillStyle = o.hell ? TH.birneAn : TH.birne; birnen(an, ox, oy, k, 3.4 * k);
-  // Lauflicht: je ein Drittel der Rahmenbirnen hell, die anderen gedämpft (wie r-lauf in rummel.css)
-  const lauf = o.lauf && !ruhig(), now = performance.now() / 1000;
-  L.kette.forEach((pts, g) => {
-    const hell = lauf && (now + g * 0.4) % 1.2 < 0.4;
-    ctx.globalAlpha = lauf ? (hell ? 1 : 0.35) : (o.hell ? 1 : 0.55);
-    ctx.fillStyle = hell ? TH.kern : lauf ? TH.birne : o.hell ? TH.birneAn : TH.birne;
-    birnen(pts, ox, oy, k, 2.6 * k);
-  });
-  ctx.restore();
+function drawPiece(p, x, y, s, color, ink, alpha = 1) { for (const [cx, cy] of p.cells) drawCell(x + cx * s, y + cy * s, s, color, ink, alpha); }
+// Vor einem Namen: die Figur der Profilfarbe (Apfel.figur), sonst ein Punkt in der Spielerfarbe.
+// Solange das Bild der Figur noch lädt, steht dort ebenfalls der Punkt.
+function namensPunkt(pl, x, y, r, gr) {
+  const b = pl.farbe && Apfel.FIGUREN[pl.farbe] ? Apfel.figurBild(pl.farbe, gr, themeName === 'dark') : null;
+  if (b) ctx.drawImage(b, x - gr / 2, y - gr / 2, gr, gr);
+  else { ctx.fillStyle = pl.color; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
 }
 
 function drawBackground() {
-  const v = view(), x1 = v.x + v.w, y1 = v.y + v.h;
-  ctx.fillStyle = SHEET; ctx.fillRect(v.x, v.y, v.w, v.h);
-  ctx.strokeStyle = TH.grid; ctx.lineWidth = 1; ctx.beginPath();
-  for (let x = Math.floor(v.x / 23) * 23 + 0.5; x < x1; x += 23) { ctx.moveTo(x, v.y); ctx.lineTo(x, y1); }
-  for (let y = Math.floor(v.y / 23) * 23 + 0.5; y < y1; y += 23) { ctx.moveTo(v.x, y); ctx.lineTo(x1, y); }
-  ctx.stroke();
+  const v = view();
+  ctx.fillStyle = BG; ctx.fillRect(v.x, v.y, v.w, v.h);
 }
-// Die Mitte ist die Formklau-Bude: Leuchtschild, darunter die türkise Markise mit Klötzchen-Kante, darunter der Pool
-const BUDE_W = 2 * CARD + CARD_GAP, SCHILD_Y = 38, MARKISE_Y = 70;
-function drawBude() {
-  const x0 = W / 2 - BUDE_W / 2, streifen = 28, hoch = 14, zahn = 10;
-  // erst der Schatten der ganzen Markise, damit die Sahne-Streifen sich vom hellen Blatt abheben
-  for (let pass = 0; pass < 2; pass++) for (let i = 0, x = x0; x < x0 + BUDE_W; i++, x += streifen) {
-    const sw = Math.min(streifen, x0 + BUDE_W - x), d = pass ? 0 : 2.5;
-    ctx.fillStyle = pass ? (i % 2 ? TH.sahne : TH.tuerkis) : SCHATTEN;
-    ctx.fillRect(x + (pass ? 0 : 1), MARKISE_Y + d, sw, hoch);
-    ctx.fillRect(x + (pass ? 0 : 1), MARKISE_Y + hoch + d, Math.min(streifen / 2, sw), zahn);
-  }
-  const g = ctx.createLinearGradient(0, MARKISE_Y, 0, MARKISE_Y + hoch);
-  g.addColorStop(0, 'rgba(0,0,0,0.24)'); g.addColorStop(0.6, 'rgba(0,0,0,0)');
-  ctx.fillStyle = g; ctx.fillRect(x0, MARKISE_Y, BUDE_W, hoch);
-  drawSchild('Formklau', W / 2, SCHILD_Y, 330, 64, { pad: 10 });
-}
+// Oben: in der Mitte der Name des Spiels und die Runde, links und rechts je Spieler eine Glas-Kapsel mit Figur,
+// Name und den gewonnenen Runden, darunter der Fortschritt wie eine iOS-Fortschrittsleiste
 function drawHeader() {
-  drawBude();
-  if (arenaIdx >= 0) text(`Runde ${round} · ${ARENAS[arenaIdx].name}${demoOn ? ' · Demo: C und E' : ''}`, W / 2, 110, 17, TEXT2);
+  text('Formklau', W / 2, 46, 28, INK, UI, 'center', 700);
+  if (arenaIdx >= 0) text(`Runde ${round} · ${ARENAS[arenaIdx].name}${demoOn ? ' · Demo: C und E' : ''}`, W / 2, 80, 15, TEXT2, UI, 'center', 400);
   for (const pl of players) {
-    const x0 = BX[pl.i], right = pl.i === 1;
-    text(pl.name, right ? x0 + BOARD : x0, 80, 26, pl.color, UI, right ? 'right' : 'left', 700);
-    // gewonnene Runden: Glühbirnen mit Rand in Spielerfarbe, eine leuchtet je Sieg
+    const x0 = BX[pl.i], right = pl.i === 1, s = right ? -1 : 1, a = right ? x0 + BOARD : x0;
+    Apfel.glas(ctx, x0, 58, BOARD, 44, 22, { dunkel: themeName === 'dark' });
+    namensPunkt(pl, a + s * 25, 80, 7, 26);
+    text(pl.name, a + s * 46, 81, 17, INK, UI, right ? 'right' : 'left', 600);
+    // gewonnene Runden: volle Punkte in der Spielerfarbe, offene grau
     for (let k = 0; k < WINS_NEEDED; k++) {
-      const cx = right ? x0 + 10 + k * 24 : x0 + BOARD - 10 - k * 24, won = k < pl.wins;
-      ctx.beginPath(); ctx.arc(cx, 80, 8, 0, Math.PI * 2);
-      if (won) { ctx.save(); ctx.shadowColor = TH.glutAn; ctx.shadowBlur = 8 * scale * dpr; ctx.fillStyle = TH.birneAn; ctx.fill(); ctx.restore(); }
-      else { ctx.fillStyle = `rgba(${TH.shade},0.06)`; ctx.fill(); }
-      ctx.lineWidth = won ? 2.5 : 2; ctx.strokeStyle = pl.color; ctx.stroke();
+      ctx.beginPath(); ctx.arc(right ? x0 + 24 + k * 20 : x0 + BOARD - 24 - k * 20, 80, 6, 0, Math.PI * 2);
+      ctx.fillStyle = k < pl.wins ? pl.color : TH.fuell; ctx.fill();
     }
     const f = pl.open ? pl.filled / pl.open : 0;
-    rr(x0, 108, BOARD, 12, 6); ctx.fillStyle = `rgba(${TH.shade},0.08)`; ctx.fill();
+    rr(x0, 113, BOARD, 6, 3); ctx.fillStyle = TH.fuell; ctx.fill();
     if (f > 0) {
-      const bx = right ? x0 + BOARD * (1 - f) : x0, bw = Math.max(12, BOARD * f);
-      rr(bx, 108, bw, 12, 6); ctx.fillStyle = pl.color; ctx.fill();
-      rr(bx + 3, 110, Math.max(0, bw - 6), 3, 1.5); ctx.fillStyle = TH.gloss; ctx.fill();
+      const bw = Math.max(6, BOARD * f);
+      rr(right ? x0 + BOARD - bw : x0, 113, bw, 6, 3); ctx.fillStyle = pl.color; ctx.fill();
     }
-    text(`${Math.round(f * 100)} %`, right ? x0 + BOARD : x0, 140, 15, TEXT2, MONO, right ? 'right' : 'left', 500);
-    text(`${pl.filled} / ${pl.open} Kästchen`, right ? x0 : x0 + BOARD, 140, 15, MUTED, MONO, right ? 'left' : 'right', 500);
+    text(`${Math.round(f * 100)} %`, a, 136, 13, TEXT2, UI, right ? 'right' : 'left', 500);
+    text(`${pl.filled} / ${pl.open} Kästchen`, right ? x0 : x0 + BOARD, 136, 13, TEXT2, UI, right ? 'left' : 'right', 400);
   }
 }
 const hoveredKind = (kind, i, side) => !!(hover && state === 'play' && hover.kind === kind && (i === undefined || hover.i === i)
   && (side === undefined || hover.side === side));
-// Klauen bereit: ein Jahrmarktsknopf in Spielerfarbe mit Messingrand, der beim Draufzeigen einsinkt
+// Klauen bereit: Kapsel in der Spielerfarbe wie ein farbiger iOS-Knopf, sonst läuft eine Fortschrittsleiste bis dahin
 function drawStealMeter(pl) {
-  const x = METER_X[pl.i], y = 150, ready = pl.stealCd <= 0;
+  const x = METER_X[pl.i], ready = pl.stealCd <= 0;
   const f = 1 - pl.stealCd / STEAL_CD;
   if (ready) {
-    const pulse = ruhig() ? 1 : 0.5 + 0.5 * Math.sin(time * 6), hov = hoveredKind('steal', undefined, pl.i) && canControl(pl);
-    const y0 = y - 6 + (hov ? 2 : 0);
-    rr(x, y - 2, METER_W, 30, 15); ctx.fillStyle = SCHATTEN; ctx.fill();
-    ctx.globalAlpha = hov ? 1 : 0.8 + pulse * 0.2;
-    rr(x, y0, METER_W, 30, 15); ctx.fillStyle = pl.color; ctx.fill();
-    ctx.globalAlpha = 1;
-    rr(x + 2.5, y0 + 2.5, METER_W - 5, 25, 12.5); ctx.lineWidth = 2; ctx.strokeStyle = TH.gold; ctx.stroke();
-    text('Klauen bereit', x + METER_W / 2, y0 + 16, 16, schriftAuf(pl.color), UI, 'center', 700);
+    const hov = hoveredKind('steal', undefined, pl.i) && canControl(pl), pulse = ruhig() || hov ? 1 : 0.88 + 0.12 * Math.sin(time * 6);
+    ctx.save();
+    schatten(`rgba(${pl.rgb},${hov ? 0.45 : 0.3})`, hov ? 18 : 14, 5);
+    ctx.globalAlpha = pulse;
+    rr(x, 145, METER_W, 32, 16); ctx.fillStyle = pl.color; ctx.fill();
+    ctx.restore();
+    if (hov) { rr(x, 145, METER_W, 32, 16); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fill(); }
+    text('Klauen bereit', x + METER_W / 2, 162, 15, schriftAuf(pl.color), UI, 'center', 600);
   } else {
-    text('Klauen', x + METER_W / 2, y + 2, 14, MUTED);
-    rr(x + 10, y + 16, METER_W - 20, 7, 3.5); ctx.fillStyle = `rgba(${TH.shade},0.08)`; ctx.fill();
-    rr(x + 10, y + 16, Math.max(7, (METER_W - 20) * clamp(f, 0, 1)), 7, 3.5); ctx.fillStyle = `rgba(${pl.rgb},0.6)`; ctx.fill();
+    text('Klauen', x + METER_W / 2, 151, 13, TEXT2, UI, 'center', 500);
+    rr(x + 16, 166, METER_W - 32, 6, 3); ctx.fillStyle = TH.fuell; ctx.fill();
+    rr(x + 16, 166, Math.max(6, (METER_W - 32) * clamp(f, 0, 1)), 6, 3); ctx.fillStyle = pl.color; ctx.fill();
   }
 }
-// Leiste unter dem Pool: läuft ab bis zum nächsten Neumischen
+// Leiste unter dem Pool: läuft ab bis zum nächsten Neumischen, in der letzten Sekunde rot
 function drawPoolTimer() {
   if (state !== 'play') return;
   const x = POOL_X[0], y = BOARD_Y + 2 * CARD + CARD_GAP + 12, w = 2 * CARD + CARD_GAP;
   const f = clamp(poolT / POOL_REFRESH, 0, 1);
-  rr(x, y, w, 6, 3); ctx.fillStyle = `rgba(${TH.shade},0.08)`; ctx.fill();
-  rr(x, y, Math.max(6, w * f), 6, 3); ctx.fillStyle = poolT < 1 ? `rgba(${TH.badRgb},0.65)` : `rgba(${TH.shade},0.32)`; ctx.fill();
+  rr(x, y, w, 6, 3); ctx.fillStyle = TH.fuell; ctx.fill();
+  rr(x, y, Math.max(6, w * f), 6, 3); ctx.fillStyle = poolT < 1 ? BAD : TH.grau; ctx.fill();
 }
-// Knopf „Feld leeren“ unter jedem Feld, eine runde Wertmarke. Beim Bot und beim Online-Gegner nur zum Zuschauen.
-// Leuchtet kurz auf, wenn er gedrückt wurde.
+// Knopf „Feld leeren“ unter jedem Feld: graue Kapsel mit Schrift in der Spielerfarbe (wie ein getönter iOS-Knopf).
+// Beim Bot und beim Online-Gegner nur zum Zuschauen. Leuchtet kurz in der Spielerfarbe auf, wenn er gedrückt wurde.
 function drawResetButton(pl) {
   if (state !== 'play') return;
   const [x, y] = resetPos(pl.i), on = pl.filled > 0, hov = on && canControl(pl) && hoveredKind('reset', undefined, pl.i);
   const flash = pl.resetFlash > 0 ? pl.resetFlash / 0.45 : 0;
   rr(x, y, RESET_W, RESET_H, RESET_H / 2);
-  ctx.fillStyle = flash ? `rgba(${pl.rgb},${0.15 + flash * 0.45})` : hov ? `rgba(${pl.rgb},0.16)` : TH.cellBg; ctx.fill();
-  ctx.lineWidth = 1.5; ctx.strokeStyle = on || flash ? pl.color : `rgba(${TH.shade},0.27)`; ctx.stroke();
-  text('↺ Feld leeren', x + RESET_W / 2, y + RESET_H / 2 + 1, 15, on || flash ? pl.ink : MUTED, UI, 'center', 700);
+  ctx.fillStyle = flash ? `rgba(${pl.rgb},${0.15 + flash * 0.35})` : hov ? TH.fuell : TH.fuell3; ctx.fill();
+  text('Feld leeren', x + RESET_W / 2, y + RESET_H / 2 + 1, 15, on || flash ? pl.ink : MUTED, UI, 'center', 600);
 }
-// Pool: jede Form liegt auf einer Eintrittskarte (gestrichelte Abrisskante innen), die beim Draufzeigen hochkommt
+// Pool: jede Form liegt auf einer weißen Karte; beim Draufzeigen hebt sie sich und bekommt einen Ring in der Farbe
+// dessen, dem die Maus gerade gehört (wie die gewählte Kachel im Menü)
 function drawPool() {
   const owner = mouseOwner();
   pool.forEach((s, i) => {
     const [x, y0] = cardPos(i);
-    const hov = hoveredKind('slot', i) && canControl(owner), y = y0 - (hov && s.p ? 2 : 0);
-    if (s.p) { rr(x, y0 + 3, CARD, CARD, 12); ctx.fillStyle = `rgba(${TH.shade},${hov ? 0.2 : 0.1})`; ctx.fill(); }
-    rr(x, y, CARD, CARD, 12);
-    ctx.fillStyle = s.p ? TH.cellBg : `rgba(${TH.shade},0.03)`; ctx.fill();
-    ctx.lineWidth = hov ? 2.5 : 1.5; ctx.strokeStyle = hov ? owner.color : `rgba(${TH.shade},${s.p ? 0.27 : 0.18})`;
-    if (!s.p) ctx.setLineDash([6, 6]);
-    ctx.stroke(); ctx.setLineDash([]);
-    if (s.p) {
-      rr(x + 7, y + 7, CARD - 14, CARD - 14, 7); ctx.setLineDash([5, 4]); ctx.lineWidth = 1.2; ctx.strokeStyle = LINE; ctx.stroke(); ctx.setLineDash([]);
-      const p = s.p, cs = Math.min(30, (CARD - 64) / p.w, (CARD - 64) / p.h) * (1 + s.pop * 0.15);
-      const px = x + CARD / 2 - p.w * cs / 2, py = y + CARD / 2 - p.h * cs / 2 - 4;
-      const dead = s.dead > 0;
-      drawPiece(p, px, py, cs, NEUTRAL.c, NEUTRAL.ink, dead ? 0.3 : 1, true);
-      if (dead) text('passt bei niemandem', x + CARD / 2, y + CARD - 18, 13, BAD, UI, 'center', 600);
-    } else {
-      text('…', x + CARD / 2, y + CARD / 2, 24, MUTED);
+    const hov = hoveredKind('slot', i) && canControl(owner) && !!s.p, y = y0 - (hov ? 2 : 0);
+    if (!s.p) {
+      rr(x, y, CARD, CARD, 22); ctx.fillStyle = TH.fuell3; ctx.fill();
+      text('…', x + CARD / 2, y + CARD / 2 - 4, 24, MUTED, UI, 'center', 600);
+      return;
     }
+    karte(x, y, CARD, CARD, 22, hov ? 1 : 0);
+    if (hov) { rr(x + 1.25, y + 1.25, CARD - 2.5, CARD - 2.5, 21); ctx.lineWidth = 2.5; ctx.strokeStyle = owner.color; ctx.stroke(); }
+    const p = s.p, cs = Math.min(30, (CARD - 64) / p.w, (CARD - 64) / p.h) * (1 + s.pop * 0.15);
+    const dead = s.dead > 0;
+    const px = x + CARD / 2 - p.w * cs / 2, py = y + CARD / 2 - p.h * cs / 2 - (dead ? 8 : 0);
+    drawPiece(p, px, py, cs, NEUTRAL.c, NEUTRAL.ink, dead ? 0.3 : 1);
+    if (dead) text('passt bei niemandem', x + CARD / 2, y + CARD - 20, 13, BAD, UI, 'center', 600);
   });
 }
-// Holzrahmen um jedes Feld (wie um die Schaukästen der Buden), darin Glühbirnen:
-// so viele leuchten, wie das Feld schon gefüllt ist – im Uhrzeigersinn ab oben links
-const RAHMEN = 14, RAHMEN_BIRNEN = (() => {
-  const a = RAHMEN / 2 + 1, s = BOARD + a * 2, n = 64, pts = [];
-  for (let i = 0; i < n; i++) {
-    let d = i * s * 4 / n, x, y;
-    if (d < s) { x = d; y = 0; } else if ((d -= s) < s) { x = s; y = d; } else if ((d -= s) < s) { x = s - d; y = s; } else { d -= s; x = 0; y = s - d; }
-    pts.push([x - a, y - a]);
-  }
-  return pts;
-})();
+// Jedes Feld liegt auf einer weißen Karte; freie Kästchen grau, gelegte in der Spielerfarbe
 function drawBoard(pl) {
   const sx = pl.shake > 0 && !ruhig() ? Math.sin(time * 70) * pl.shake * 14 : 0;
-  const ox = BX[pl.i] + sx, oy = BOARD_Y, R = RAHMEN;
-  rr(ox - R - 2, oy - R - 2, BOARD + R * 2 + 4, BOARD + R * 2 + 4, 10); ctx.fillStyle = TH.holz2; ctx.fill();
-  rr(ox - R, oy - R, BOARD + R * 2, BOARD + R * 2, 8); ctx.fillStyle = TH.holz; ctx.fill();
-  rr(ox - 3, oy - 3, BOARD + 6, BOARD + 6, 4); ctx.fillStyle = TH.holz2; ctx.fill();
-  rr(ox - 1, oy - 1, BOARD + 2, BOARD + 2, 3); ctx.fillStyle = SHEET; ctx.fill();
-  const n = RAHMEN_BIRNEN.length, lit = pl.open ? Math.round(n * pl.filled / pl.open) : 0;
-  ctx.fillStyle = themeName === 'dark' ? 'rgba(255,224,160,0.16)' : 'rgba(246,230,185,0.6)';
-  birnen(RAHMEN_BIRNEN.slice(lit), ox, oy, 1, 2.8);
-  if (lit) {
-    ctx.save(); ctx.shadowColor = TH.glutAn; ctx.shadowBlur = 6 * scale * dpr; ctx.fillStyle = TH.birneAn;
-    birnen(RAHMEN_BIRNEN.slice(0, lit), ox, oy, 1, 3.2); ctx.restore();
-  }
+  const ox = BX[pl.i] + sx, oy = BOARD_Y;
+  karte(ox - 12, oy - 12, BOARD + 24, BOARD + 24, 26);
   for (let y = 0; y < G; y++) for (let x = 0; x < G; x++) {
     const v = pl.board[y * G + x], px = ox + x * CELL, py = oy + y * CELL;
     if (v === -1 || v === undefined) continue;
-    if (v === 0) {
-      ctx.fillStyle = TH.cellBg; ctx.fillRect(px + 1, py + 1, CELL - 2, CELL - 2);
-      ctx.strokeStyle = `rgba(${TH.shade},0.14)`; ctx.lineWidth = 1; ctx.strokeRect(px + 1.5, py + 1.5, CELL - 3, CELL - 3);
-    } else drawCell(px, py, CELL, pl.color, pl.ink, 1, pl.pop[y * G + x]);
+    if (v === 0) { rr(px + 3, py + 3, CELL - 6, CELL - 6, CELL * 0.14); ctx.fillStyle = TH.fuell3; ctx.fill(); }
+    else drawCell(px, py, CELL, pl.color, pl.ink, 1, pl.pop[y * G + x]);
   }
   if (state !== 'play') return;
   const fx = pl.fail > 0 && !ruhig() ? Math.sin(time * 90) * 5 : 0;
@@ -1339,23 +1172,23 @@ function drawBoard(pl) {
     const ok = fitsAt(pl.board, pl.hand, pl.cx, pl.cy);
     for (const [cx, cy] of pl.hand.cells) {
       const px = ox + fx + (pl.cx + cx) * CELL, py = oy + (pl.cy + cy) * CELL;
-      if (ok) drawCell(px, py, CELL, `rgba(${pl.rgb},0.55)`, pl.ink, 1, 0, true);
+      if (ok) drawCell(px, py, CELL, pl.color, pl.ink, 1, 0, true);
       else {
-        rr(px + 4, py + 4, CELL - 8, CELL - 8, 10);
-        ctx.fillStyle = `rgba(${TH.badRgb},0.3)`; ctx.fill();
+        rr(px + 5, py + 5, CELL - 10, CELL - 10, 12);
+        ctx.fillStyle = `rgba(${TH.badRgb},0.16)`; ctx.fill();
         ctx.setLineDash([7, 5]); ctx.lineWidth = 2.5; ctx.strokeStyle = BAD; ctx.stroke(); ctx.setLineDash([]);
       }
     }
-    // geklaute Form: kleines Schild in Spielerfarbe über der Form
+    // geklaute Form: kleine Kapsel in der Spielerfarbe über der Form
     if (pl.hand.stolen) {
       const tx = ox + fx + (pl.cx + pl.hand.w / 2) * CELL, ty = oy + pl.cy * CELL - 12;
-      ctx.font = '700 13px ' + UI; const tw = ctx.measureText('geklaut').width + 16;
-      rr(tx - tw / 2, ty - 10, tw, 20, 10); ctx.fillStyle = pl.color; ctx.fill();
-      text('geklaut', tx, ty + 1, 13, schriftAuf(pl.color), UI, 'center', 700);
+      ctx.font = '600 13px ' + UI; const tw = ctx.measureText('geklaut').width + 20;
+      rr(tx - tw / 2, ty - 11, tw, 22, 11); ctx.fillStyle = pl.color; ctx.fill();
+      text('geklaut', tx, ty, 13, schriftAuf(pl.color), UI, 'center', 600);
     }
   } else {
-    const a = ruhig() ? 0.8 : 0.55 + 0.35 * Math.sin(time * 6);
-    rr(ox + pl.cx * CELL + 4, oy + pl.cy * CELL + 4, CELL - 8, CELL - 8, 10);
+    const a = ruhig() ? 0.85 : 0.55 + 0.35 * Math.sin(time * 6);
+    rr(ox + pl.cx * CELL + 5, oy + pl.cy * CELL + 5, CELL - 10, CELL - 10, 12);
     ctx.setLineDash([7, 6]); ctx.lineWidth = 2.5; ctx.strokeStyle = `rgba(${pl.rgb},${a})`; ctx.stroke(); ctx.setLineDash([]);
   }
 }
@@ -1367,11 +1200,11 @@ function drawHints() {
       ? ['WASD/Pfeile bewegen · Q/E/- drehen · Leertaste/Enter setzen', 'Nehmen und Klauen mit der Maus']
       : ['Dein Freund spielt hier.', net.connected ? `Ping ${Math.round(net.ping)} ms` : 'Verbinde…'];
     else lines = pl.bot ? ['Der Bot nimmt aus demselben Pool.', 'Schnapp ihm weg, was er braucht!'] : HINTS[pl.i];
-    lines.forEach((l, k) => text(l, BX[pl.i] + BOARD / 2, 640 + k * 22, 15, TEXT2));
+    lines.forEach((l, k) => text(l, BX[pl.i] + BOARD / 2, 642 + k * 21, 13, TEXT2, UI, 'center', 400));
   }
-  text(`Pool mischt alle ${POOL_REFRESH} s neu · Maus: anklicken oder ziehen,`, W / 2, 600, 15, MUTED);
-  text('Rechtsklick oder Mausrad dreht', W / 2, 622, 15, MUTED);
-  text(net ? 'Esc: Online-Spiel verlassen' : 'Esc: Menü', W / 2, 648, 15, MUTED);
+  text(`Pool mischt alle ${POOL_REFRESH} s neu · Maus: anklicken oder ziehen,`, W / 2, 604, 13, TEXT2);
+  text('Rechtsklick oder Mausrad dreht', W / 2, 625, 13, TEXT2);
+  text(net ? 'Esc: Online-Spiel verlassen' : 'Esc: Menü', W / 2, 652, 13, MUTED, UI, 'center', 500);
 }
 // Beim Ziehen außerhalb des Felds hängt die Form am Mauszeiger
 function drawDrag() {
@@ -1384,33 +1217,7 @@ function winLine(big) {
   if (big) return (du ? 'Du gewinnst' : `${winner.name} gewinnt`) + (UI_NEU ? '' : '!');
   return du ? 'Du holst die Runde' : `${winner.name} holt die Runde`;
 }
-// Kopfzeile im Spielfeld: links das Wegweiserschild zurück zur Spieleauswahl (Hell/Dunkel ist der Knopf oben rechts)
-let chrome = [];
 const HOME_URL = '../rikoschett/spiele.html';
-function drawChrome() {
-  chrome = [];
-  if (state === 'menu') return; // im Menü stehen beide Links auf der Karte
-  {
-    const label = '‹ Alle Spiele', hot = hover && hover.kind === 'chrome' && hover.code === 'home';
-    ctx.font = `700 14px ${UI}`;
-    const x0 = 20, y0 = 21, w = ctx.measureText(label).width + 26, h = 26;
-    ctx.beginPath(); ctx.moveTo(x0 + 10, y0); ctx.lineTo(x0 + w - 10, y0); ctx.arcTo(x0 + w, y0, x0 + w, y0 + 10, 10);
-    ctx.lineTo(x0 + w, y0 + h - 10); ctx.arcTo(x0 + w, y0 + h, x0 + w - 10, y0 + h, 10); ctx.lineTo(x0 + 10, y0 + h); ctx.lineTo(x0, y0 + h / 2); ctx.closePath();
-    ctx.fillStyle = TH.schild; ctx.fill();
-    text(label, x0 + 13, y0 + h / 2 + 1, 14, hot ? TH.birneAn : TH.birne, UI, 'left', 700);
-    chrome.push({ code: 'home', x: x0 - 4, y: 16, w: w + 8, h: 36 });
-  }
-  // online nach dem Match: weiterspielen (Klick, Leertaste) oder zusammen zurück in die Lobby
-  if (state === 'matchEnd' && stateT <= 1.6 && net && net.connected && !net.toLobby) {
-    const label = 'Zur Lobby (L)', hot = hover && hover.kind === 'chrome' && hover.code === 'lobby';
-    ctx.font = `700 20px ${UI}`;
-    const w = ctx.measureText(label).width + 40, x0 = W / 2 - w / 2, y0 = H / 2 + 132;
-    rr(x0, y0, w, 44, 22); ctx.fillStyle = hot ? `rgba(${TH.shade},0.08)` : SHEET; ctx.fill();
-    ctx.lineWidth = 2; ctx.strokeStyle = INK; ctx.stroke();
-    text(label, W / 2, y0 + 23, 20, INK, UI, 'center', 700);
-    chrome.push({ code: 'lobby', x: x0, y: y0, w, h: 44 });
-  }
-}
 // Zurück in die Lobby (nach dem Match): beide gehen hin; der Gastgeber öffnet sie unter dem Spiel-Code, der Freund tritt dort bei
 function toLobby(fromFriend = false) {
   if (!net || net.toLobby || !net.connected) return;
@@ -1421,31 +1228,51 @@ function toLobby(fromFriend = false) {
   setTimeout(() => { location.href = href; }, fromFriend ? 0 : 250); // kurz warten, damit die Nachricht noch rausgeht
 }
 function goHome() { if (net) leaveOnline(''); location.href = HOME_URL; }
+// Schleier über dem ganzen Fenster in der Farbe des Grunds
+function schleier(a) { const v = view(); ctx.fillStyle = `rgba(${TH.veil},${a})`; ctx.fillRect(v.x, v.y, v.w, v.h); }
 function drawOverlay() {
   if (isClient() && !net.gotSnap) {
-    text('Warte auf den Host…', W / 2, H / 2, 32, TEXT2);
+    ctx.font = '600 20px ' + UI;
+    const t = 'Warte auf den Host…', w = ctx.measureText(t).width + 56;
+    Apfel.glas(ctx, W / 2 - w / 2, H / 2 - 28, w, 56, 28, { dunkel: themeName === 'dark' });
+    text(t, W / 2, H / 2 + 1, 20, INK, UI, 'center', 600);
   } else if (state === 'count') {
-    const n = Math.ceil(stateT / 0.8);
-    const k = ruhig() ? 0 : (stateT / 0.8) % 1, g = 1 + k * 0.2;
-    { const v = view(); ctx.fillStyle = `rgba(${TH.veil},0.55)`; ctx.fillRect(v.x, v.y, v.w, v.h); }
-    // Zählen als Leuchtschild: 3, 2, 1, Los!
-    drawSchild(n > 0 ? String(n) : 'Los!', W / 2, H / 2, (n > 0 ? 150 : 330) * g, 150 * g, { hell: true, pad: 22 });
-    if (arenaIdx >= 0) text(ARENAS[arenaIdx].name, W / 2, H / 2 + 112, 24, TEXT2);
+    // Zählen „3, 2, 1, Los!“: große Ziffern auf einer Glas-Kapsel, jede wächst kurz heran
+    const n = Math.ceil(stateT / 0.8), txt = n > 0 ? String(n) : 'Los!';
+    const k = ruhig() ? 1 : 0.88 + 0.12 * Math.min(1, (0.8 - (stateT % 0.8 || 0.8)) / 0.25 + 0.0001);
+    schleier(0.55);
+    ctx.save(); ctx.translate(W / 2, H / 2 - 10); ctx.scale(k, k);
+    ctx.font = '700 76px ' + UI;
+    const bw = Math.max(132, ctx.measureText(txt).width + 64);
+    Apfel.glas(ctx, -bw / 2, -66, bw, 132, 66, { dunkel: themeName === 'dark' });
+    text(txt, 0, 4, 76, n > 0 ? INK : TH.blau, UI, 'center', 700);
+    ctx.restore();
+    if (arenaIdx >= 0) text(`Runde ${round} · ${ARENAS[arenaIdx].name}`, W / 2, H / 2 + 90, 17, TEXT2, UI, 'center', 500);
   } else if ((state === 'roundEnd' || state === 'matchEnd') && winner) {
-    { const v = view(); ctx.fillStyle = `rgba(${TH.veil},0.78)`; ctx.fillRect(v.x, v.y, v.w, v.h); }
-    const big = state === 'matchEnd';
-    // großer Moment: Leuchtschild mit Rand in der Farbe des Siegers, die Birnen gehen von links an, außen läuft das Licht
-    const an = ruhig() ? 1 : clamp((2.8 - stateT) / 0.7, 0, 1);
-    drawSchild(winLine(big), W / 2, H / 2 - 70, big ? 860 : 780, big ? 200 : 176, { rahmen: true, breite: 14, hell: true, an, lauf: true, ring: winner.color, pad: 14 });
-    text(`${players[0].wins} : ${players[1].wins}`, W / 2, H / 2 + 52, 34, INK, MONO, 'center', 500);
-    if (big && stateT <= 1.6) text(UI_NEU ? (net ? 'Klick, Leertaste oder Enter: noch mal · Esc: verlassen' : 'Klick, Leertaste oder Enter: noch mal · Esc: Menü')
-      : net ? 'Klick, Leertaste oder Enter: Revanche · Esc: verlassen' : 'Klick, Leertaste oder Enter: nochmal · Esc: Menü', W / 2, H / 2 + 100, 22, TEXT2);
+    schleier(0.7);
+    if (endeAuf) return;   // das Ende steht im Sheet darüber
+    // großer Moment: Glasblatt mit der Figur (oder dem Punkt) des Siegers, der Ansage und dem Stand in Spielerfarben
+    const big = state === 'matchEnd', an = ruhig() ? 1 : clamp((2.8 - stateT) / 0.35, 0, 1), k = 0.94 + 0.06 * (1 - Math.pow(1 - an, 3));
+    const line = winLine(big);
+    ctx.font = '700 34px ' + UI;
+    const w = Math.max(460, ctx.measureText(line).width + 96), h = 236;
+    ctx.save(); ctx.globalAlpha = Math.min(1, an * 1.5); ctx.translate(W / 2, H / 2 - 4); ctx.scale(k, k);
+    Apfel.glas(ctx, -w / 2, -h / 2, w, h, 34, { dunkel: themeName === 'dark' });
+    namensPunkt(winner, 0, -h / 2 + 52, 20, 56);
+    text(line, 0, -h / 2 + 122, 34, INK, UI, 'center', 700);
+    // Stand: links Spieler 1, rechts Spieler 2, jeweils in seiner Farbe
+    ctx.font = '600 30px ' + MONO;
+    const sep = ' : ', sw = ctx.measureText(sep).width;
+    text(String(players[0].wins), -sw / 2, -h / 2 + 180, 30, players[0].color, MONO, 'right', 600);
+    text(sep, 0, -h / 2 + 180, 30, TEXT2, MONO, 'center', 600);
+    text(String(players[1].wins), sw / 2, -h / 2 + 180, 30, players[1].color, MONO, 'left', 600);
+    ctx.restore();
   }
 }
 function draw() {
   ctx.setTransform(scale * dpr, 0, 0, scale * dpr, VX * dpr, VY * dpr);
   drawBackground();
-  if (!players.length) { drawOverlay(); drawChrome(); return; }
+  if (!players.length) { drawOverlay(); return; }
   drawHeader();
   for (const pl of players) drawStealMeter(pl);
   drawPool();
@@ -1457,23 +1284,22 @@ function draw() {
     const x = f.fx + (f.tx - f.fx) * e - f.p.w * cs / 2, y = f.fy + (f.ty - f.fy) * e - f.p.h * cs / 2 - Math.sin(f.t * Math.PI) * 80;
     drawPiece(f.p, x, y, cs, f.c, f.ink, 0.9);
   }
-  // Späne beim Setzen (bei weniger Bewegung weggelassen)
+  // kleine Quadrate beim Setzen (bei weniger Bewegung weggelassen)
   if (!ruhig()) for (const p of particles) {
-    ctx.globalAlpha = p.life / p.max; ctx.fillStyle = p.c;
-    ctx.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s);
+    ctx.globalAlpha = p.life / p.max; rr(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s, p.s * 0.25); ctx.fillStyle = p.c; ctx.fill();
   }
   ctx.globalAlpha = 1;
-  // „Geklaut!“ und „Geleert“ als gemalte Budenschrift mit hellem Rand, damit sie auch über den Feldern lesbar bleibt
+  // „Geklaut!“ und „Geleert“ auf einer Glas-Kapsel, damit sie auch über den Feldern lesbar bleiben
   for (const f of floats) {
-    ctx.globalAlpha = Math.min(1, f.t * 2);
-    ctx.font = `400 56px ${MARKER}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.lineJoin = 'round'; ctx.lineWidth = 8; ctx.strokeStyle = SHEET; ctx.strokeText(f.text, f.x, f.y);
-    ctx.fillStyle = f.c; ctx.fillText(f.text, f.x, f.y);
+    const a = Math.min(1, f.t * 2);
+    ctx.font = '700 26px ' + UI;
+    const w = ctx.measureText(f.text).width + 44;
+    ctx.globalAlpha = a; Apfel.glas(ctx, f.x - w / 2, f.y - 26, w, 52, 26, { dunkel: themeName === 'dark' });
+    ctx.globalAlpha = a; text(f.text, f.x, f.y + 1, 26, f.c, UI, 'center', 700);
   }
   ctx.globalAlpha = 1;
   drawDrag();
   drawOverlay();
-  drawChrome();
 }
 
 // ================== Online (PeerJS / WebRTC) ==================
@@ -1483,7 +1309,7 @@ const $ = id => document.getElementById(id);
 function rec(e) { if (net && net.role === 'host' && net.connected) netEvents.push(e); }
 function setStatus(t) { $('lobbyStatus').textContent = t; }
 function openLobby() {
-  $('menuMain').hidden = true; $('lobby').hidden = false;
+  $('lobby').hidden = false;   // Sheet über dem abgedunkelten Menü
   $('lobbyMain').hidden = false; $('lobbyWait').hidden = true;
   setStatus(window.Peer ? '' : 'Online-Bibliothek konnte nicht geladen werden – bist du mit dem Internet verbunden?');
   $('btnHost').focus();
@@ -1491,7 +1317,7 @@ function openLobby() {
 function closeLobby() {
   joinPatience = 0;
   if (net && !net.connected) teardown();
-  $('lobby').hidden = true; $('menuMain').hidden = false; $('bonline').focus();
+  $('lobby').hidden = true; $('menuMain').hidden = false; $('planLos').focus();
 }
 function teardown() {
   if (!net) return;
@@ -1703,17 +1529,45 @@ const menu = $('menu');
 function showMenu() {
   state = 'menu'; held.clear(); drag = null;
   menu.hidden = false; $('lobby').hidden = true; $('menuMain').hidden = false;
-  $('planLos').focus();
+  if (document.activeElement) document.activeElement.blur();
 }
 function begin(m) {
   initAudio(); if (document.activeElement) document.activeElement.blur();
   $('menuStatus').textContent = '';
   menu.hidden = true; mouseSide = 0; startMatch(m);
 }
-$('b2p').onclick = () => begin('2p');
-document.querySelectorAll('[data-level]').forEach(b => { b.onclick = () => { botLevel = b.dataset.level; begin('bot'); }; });
-$('bonline').onclick = () => { $('menuStatus').textContent = ''; openLobby(); };
-$('planLos').focus();
+// ---- Ende als Sheet, Leiste oben ----
+// Das Ende steht in einem Sheet über der letzten Runde, sobald man weiterspielen kann (Leertaste, Enter oder „Noch mal“).
+// Zurück und Hell/Dunkel liegen über allem und sind nur weg, solange gespielt wird.
+let endeAuf = false, endeSchluessel = '';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function endeZeigen() {
+  const lobby = !!(net && net.connected && !net.toLobby), runden = players[0].wins + players[1].wins;
+  $('endeTitel').textContent = winLine(true);
+  $('endeText').textContent = `${players[0].wins} : ${players[1].wins} nach ${runden} ${runden === 1 ? 'Runde' : 'Runden'}`;
+  // Stand wie im Game Center: Figur der Profilfarbe (sonst ein Punkt), Name, gewonnene Runden; der Sieger oben mit Pokal
+  $('endeStand').innerHTML = [winner, players[1 - winner.i]].map(p =>
+    `<li class="a-zeile${p === winner ? ' sieger' : ''}"><span class="fig">${p.farbe && Apfel.FIGUREN[p.farbe] ? Apfel.figur(p.farbe, 24) : `<span class="dot" style="--pc:${p.color}"></span>`}</span>` +
+    `<span>${esc(p.name)}</span><span class="a-wert">${p === winner ? Apfel.symbol('pokal', 18) : ''}${p.wins} ${p.wins === 1 ? 'Runde' : 'Runden'}</span></li>`).join('');
+  $('btnZurLobby').hidden = !lobby;
+  const weg = $('btnWeg');
+  weg.className = 'a-zeile ' + (net ? 'rot' : 'nav');
+  weg.innerHTML = (net ? 'Spiel verlassen' : 'Zum Menü') + ' <kbd>Esc</kbd>';
+}
+function syncUi() {
+  const auf = state === 'matchEnd' && stateT <= 1.6 && !!winner && players.length === 2 && menu.hidden;
+  const key = auf ? [winner.i, players[0].wins, players[1].wins, players[0].name, players[1].name, players[0].color, players[1].color,
+    !!(net && net.connected && !net.toLobby), !!net].join('|') : '';
+  if (key !== endeSchluessel) { endeSchluessel = key; if (auf) endeZeigen(); }
+  if (auf !== endeAuf) { endeAuf = auf; $('ende').hidden = !auf; }
+  const weg = state !== 'menu' && !auf;
+  themaKnopf.classList.toggle('away', weg); $('leiste').classList.toggle('away', weg);
+}
+$('btnNochmal').onclick = e => { e.currentTarget.blur(); rematch(); };
+$('btnZurLobby').onclick = e => { e.preventDefault(); toLobby(); };
+$('btnWeg').onclick = e => { e.preventDefault(); if (net) leaveOnline(''); else showMenu(); };
+// Zurück zu allen Spielen: online erst dem Freund Bescheid geben
+$('zurueck').addEventListener('click', e => { if (net) { e.preventDefault(); goHome(); } });
 if (DEMO) $('menuMain').querySelector('p').insertAdjacentHTML('beforeend', ' <b>Demo:</b> Im Pool liegen zusätzlich C und E.');
 // Einladungslink: ?join=CODE öffnet die Lobby und tritt automatisch bei (wartet bis zu 5 Minuten auf den Gastgeber).
 // Startmenü (rikoschett/spiele.html): ?host=CODE eröffnet ein Online-Spiel mit genau dem Code, den der Freund schon hat.
@@ -1737,7 +1591,7 @@ function step(now, drawIt) {
   netTick(now);
   if (drawIt) draw();
 }
-function frame(now) { requestAnimationFrame(frame); step(now, true); }
+function frame(now) { requestAnimationFrame(frame); step(now, true); syncUi(); }
 requestAnimationFrame(frame);
 // Host-Tab im Hintergrund: weiterrechnen, damit das Spiel für den Gast nicht einfriert
 setInterval(() => { if (document.hidden && net && net.role === 'host' && net.connected) step(performance.now(), false); }, 100);
