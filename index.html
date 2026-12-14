@@ -38,11 +38,20 @@
     font:400 15px/20px var(--a-schrift);letter-spacing:-.24px;color:var(--a-label)}
   #menuStatus:empty{display:none}
   /* Wer spielt? Drei Kacheln, darin zwei kleine 4×4-Felder; die Bot-Stufe als Segmented Control in seiner Kachel */
-  #menuMain .plan-tiles{gap:12px}
+  #menuMain .plan-tiles{gap:12px;container-type:inline-size}
   #menuMain .plan-tile{gap:14px;min-height:84px}
   #menuMain .plan-ic{width:64px;height:36px;overflow:visible}
   #menuMain .plan-tile .plan-chips{margin-top:6px;flex-wrap:nowrap}
-  :root:root #menuMain .plan-tile .plan-chip.klein{padding:0 8px}
+  :root:root #menuMain .plan-tile .plan-chip.klein{padding:0 6px}
+  /* Neben dem Symbol passen die vier Stufen nur bei voller Menübreite; ist das Menü schmaler,
+     bekommt die Stufenwahl eine eigene Zeile über die ganze Kachel und die Stufen teilen sie gleich auf */
+  @container (max-width:950px){
+    #menuMain .plan-tile[data-wer="bot"]{flex-wrap:wrap;row-gap:10px}
+    #menuMain .plan-tile[data-wer="bot"] > span{display:contents}
+    #menuMain .plan-tile[data-wer="bot"] .plan-t{flex:1 1 0;min-width:0}
+    :root:root #menuMain .plan-tile[data-wer="bot"] .plan-chips{display:flex;flex:1 0 100%;width:100%;margin-top:0}
+    :root:root #menuMain .plan-tile[data-wer="bot"] .plan-chip.klein{flex:1 1 0;min-width:0;padding:0 2px}
+  }
   /* So geht’s und Steuerung nebeneinander */
   .fk-spalten{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;align-items:start}
   .fk-spalten .a-kopf:first-child{margin-top:28px}
