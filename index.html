@@ -28,7 +28,7 @@
   [hidden]{display:none !important}
 
   /* ---------- Menü: ganze Seite auf grauem Grund, unter der schwebenden Leiste, unten Platz für das Los ---------- */
-  #menu{position:fixed;inset:0;z-index:5;overflow:auto;overscroll-behavior:contain;background:var(--a-bg);box-sizing:border-box;
+  #menu{position:fixed;inset:0;z-index:5;overflow:auto;overscroll-behavior:contain;background:var(--a-flaechen,none),var(--a-bg);box-sizing:border-box;
     padding:var(--a-leiste-platz) max(20px,env(safe-area-inset-right)) var(--a-los-platz) max(20px,env(safe-area-inset-left))}
   #menuMain{width:min(960px,100%);margin:0 auto}
   #menuMain .lead{margin:4px 0 0;max-width:62ch}
