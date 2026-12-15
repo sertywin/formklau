@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,viewport-fit=cover">
 <title>Formklau</title>
 <!-- Hell/Dunkel (eine Wahl für alle Spiele), Schriften und das Apple-Aussehen kommen aus dem Rikoschett-Ordner daneben -->
 <script src="../rikoschett/thema.js"></script>
@@ -17,6 +17,8 @@
 <!-- Menü-Bausteine (Schritte, Kacheln, Wahlknöpfe, Los), darüber das Apple-Aussehen der Sammlung (apfel/) -->
 <link rel="stylesheet" href="../rikoschett/plan.css">
 <link rel="stylesheet" href="../rikoschett/apfel/apfel.css">
+<!-- Bildschirmsteuerung der Sammlung (Finger.aktiv(), Pause-Knopf) -->
+<link rel="stylesheet" href="../rikoschett/apfel/touch.css">
 <style>
   /* Formklau im Apple-Look: Menü wie die Einstellungen (Large Title, Kacheln mit blauem Häkchen, Segmented Control,
      Inset-Listen), die Spielfläche flach in den iOS-Systemfarben auf der Zeichenfläche (Felder und Pool als weiße
@@ -24,7 +26,11 @@
      Glas nur auf der Bedienebene: Leiste oben, Los, Anzeigen im Spiel, Sheets. Farben und Bausteine: apfel/apfel.css. */
   html,body{margin:0;height:100%;background:var(--a-bg);overflow:hidden;font-family:var(--a-schrift);color:var(--a-label)}
   /* Zeichenfläche füllt das ganze Fenster; das 16:9-Spielfeld liegt zentriert darin, der graue Grund läuft bis an den Rand */
-  canvas{position:absolute;inset:0;display:block}
+  canvas{position:absolute;inset:0;display:block;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+  /* Texte für Maus und Tastatur oder für den Finger (a-touch-aktiv setzt touch.js) */
+  .a-touch-aktiv .nur-maus,:root:not(.a-touch-aktiv) .nur-finger{display:none !important}
+  /* sichere Ränder (Kamera, Home-Balken) zum Auslesen für die Zeichenfläche */
+  #rand{position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
   [hidden]{display:none !important}
 
   /* ---------- Menü: ganze Seite auf grauem Grund, unter der schwebenden Leiste, unten Platz für das Los ---------- */
@@ -74,7 +80,7 @@
 
   /* ---------- Sheets über dem Spiel: Online und Ende (.a-sheet über .a-abdunkeln aus apfel.css) ---------- */
   /* über dem Los (20), unter der Leiste oben (30): Zurück und Hell/Dunkel bleiben bedienbar */
-  #lobby,#ende{position:fixed;inset:0;z-index:25;display:flex;align-items:center;justify-content:center;box-sizing:border-box;overflow:auto;
+  #lobby,#ende,#pause{position:fixed;inset:0;z-index:25;display:flex;align-items:center;justify-content:center;box-sizing:border-box;overflow:auto;
     padding:max(68px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
   .card.a-sheet{width:min(400px,100%);max-height:100%;overflow:auto;margin:auto;padding:24px}
   .card h2{margin:0 0 20px}
@@ -96,9 +102,9 @@
   .card .hint{position:relative;margin:14px 0 0;padding-top:14px}
   .card .hint::before{content:'';position:absolute;left:0;right:0;top:0;height:1px;background:var(--a-trenner);transform:scaleY(.5)}
   /* Ende: Titel, Stand als Liste wie im Game Center, Noch mal, darunter weitere Wege als blaue Zeilen */
-  #ende .card.a-sheet{width:min(440px,100%)}
-  #ende h2{margin:0 0 2px}
-  #ende .a-sub{margin:0 0 18px}
+  #ende .card.a-sheet,#pause .card.a-sheet{width:min(440px,100%)}
+  #ende h2,#pause h2{margin:0 0 2px}
+  #ende .a-sub,#pause .a-sub{margin:0 0 18px}
   .fk-stand,.wege{border-radius:var(--a-r-klein)}
   .fk-stand{margin:0 0 20px}
   .fk-stand .a-zeile{min-height:48px}
@@ -123,12 +129,45 @@
     #menu{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
     .card.a-sheet{padding:20px 18px}
   }
+  /* mit dem Finger: Bot-Stufen größer; flache Handys quer: Sheets enger, damit nichts unter dem Rand liegt */
+  :root:root.a-touch-aktiv #menuMain .plan-chip.klein{height:32px}
+  @container (max-width:950px){:root:root.a-touch-aktiv #menuMain .plan-chip.klein{font-size:13px;line-height:16px}}
+  :root:root.a-touch-aktiv #menuMain .plan-chip.klein::before{inset:-6px -1px}
+  .a-touch-aktiv #pause{padding-top:max(16px,env(safe-area-inset-top))}
+  @media (max-height:480px){
+    .a-touch-aktiv #lobby,.a-touch-aktiv #ende{padding-top:max(64px,env(safe-area-inset-top));padding-bottom:max(10px,env(safe-area-inset-bottom))}
+    .a-touch-aktiv .card.a-sheet{padding:14px 20px}
+    .a-touch-aktiv #lobby h2{margin-bottom:8px}
+    .a-touch-aktiv .card .or{margin:8px 0}
+    .a-touch-aktiv #codeOut{margin:8px 0 0;padding:10px 0}
+    .a-touch-aktiv .card .status{margin-top:8px}
+    .a-touch-aktiv .card .a-knopf.zurueck-esc{margin-top:2px}
+    .a-touch-aktiv .card .hint{margin-top:2px;padding-top:8px}
+    .a-touch-aktiv .fk-stand{margin-bottom:0}
+  }
+  /* genug Breite: zwei Spalten, links Ansage oder Code, rechts die Knöpfe */
+  @media (max-height:480px) and (min-width:560px){
+    .a-touch-aktiv #lobby .card.a-sheet,.a-touch-aktiv #ende .card.a-sheet{width:min(640px,100%)}
+    .a-touch-aktiv #ende .card{display:grid;grid-template-columns:1fr 1fr;column-gap:20px}
+    .a-touch-aktiv #ende .card > *{grid-column:1}
+    .a-touch-aktiv #ende .a-sub{margin-bottom:12px}
+    .a-touch-aktiv #ende #btnNochmal{grid-area:1/2/span 2/3;align-self:start}
+    .a-touch-aktiv #ende .wege{grid-area:3/2/4/3;margin:0;align-self:start}
+    .a-touch-aktiv #lobbyWait{display:grid;grid-template-columns:1fr 1fr;column-gap:20px}
+    .a-touch-aktiv #lobbyWait .stack{grid-area:1/2/span 2/3;align-self:end}
+  }
 </style>
 <script src="../rikoschett/plan.js"></script>
 <script src="../rikoschett/apfel/apfel.js"></script>
+<script src="../rikoschett/apfel/touch.js"></script>
 </head>
 <body>
 <canvas id="c"></canvas>
+<div id="rand" aria-hidden="true"></div>
+<!-- mit dem Finger: Pause-Knopf im Spiel, seinen Platz kennt die Lage (lageFinger) -->
+<div class="a-touch" id="touch" hidden>
+  <button type="button" class="a-touch-pause" id="touchPause" aria-label="Pause"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.4"/><rect x="14" y="5" width="4" height="14" rx="1.4"/></svg></button>
+</div>
 <!-- Leiste oben: Zurück zu allen Spielen (Ringknauf mit Haus); Hell/Dunkel hängt thema.js oben rechts an. Im laufenden Spiel weg -->
 <div class="a-leiste" id="leiste">
   <a class="a-zurueck" href="../rikoschett/spiele.html" id="zurueck" aria-label="Alle Spiele">Alle Spiele</a>
@@ -155,7 +194,7 @@
       </div>
       <div>
         <h3 class="a-kopf">Steuerung</h3>
-        <div class="a-gruppe fk-tasten">
+        <div class="a-gruppe fk-tasten nur-maus">
           <table>
             <thead><tr><th><span hidden>Aktion</span></th><th class="s1">Spieler 1</th><th class="s2">Spieler 2</th></tr></thead>
             <tbody>
@@ -165,7 +204,17 @@
             </tbody>
           </table>
         </div>
-        <p class="a-kopf-fuss">Nehmen und Klauen gehen nur mit der Maus: Form im Pool anklicken und aufs Feld klicken oder direkt hinziehen.
+        <ul class="how a-liste nur-finger">
+          <li class="a-zeile"><span class="fk-sym" style="--f:var(--a-blau)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6.5l5.5 5.5-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span><b>Legen:</b> Form aus dem Pool auf dein Feld ziehen und loslassen. Sie schwebt vor dem Finger, dein Feld zeigt, wo sie landet.</span></li>
+          <li class="a-zeile"><span class="fk-sym" style="--f:var(--a-gruen)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.5 12a6.5 6.5 0 1 1-2.2-4.9M16.8 3v4.4h-4.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span><b>Drehen:</b> auf „Drehen“ tippen oder beim Ziehen mit einem zweiten Finger auf deine Seite.</span></li>
+          <li class="a-zeile"><span class="fk-sym" style="--f:var(--a-orange)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.4" fill="currentColor"/><circle cx="12" cy="12" r="7.6" fill="none" stroke="currentColor" stroke-width="2"/></svg></span>
+            <span><b>Tippen statt Ziehen:</b> Gegen den Bot und online nimmt ein Tipp die Form, ein Tipp auf dein Feld setzt sie.</span></li>
+          <li class="a-zeile"><span class="fk-sym" style="--f:var(--a-rot)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.5" cy="8" r="3.2" fill="currentColor"/><circle cx="16.5" cy="8" r="3.2" fill="currentColor"/><path d="M2.5 19c0-3.4 2.2-5.6 5-5.6s5 2.2 5 5.6zM11.5 19c0-3.4 2.2-5.6 5-5.6s5 2.2 5 5.6z" fill="currentColor"/></svg></span>
+            <span><b>Zu zweit</b> spielt ihr gleichzeitig: Eine Form gehört dem, zu dessen Feld sie gezogen wird. Hochkant sitzt ihr euch gegenüber.</span></li>
+        </ul>
+        <p class="a-kopf-fuss nur-maus">Nehmen und Klauen gehen nur mit der Maus: Form im Pool anklicken und aufs Feld klicken oder direkt hinziehen.
           „Klauen“ über dem Pool klaut, „Feld leeren“ unter deinem Feld räumt nur dein eigenes Feld ab. Rechtsklick oder Mausrad dreht.
           Zu zweit an einem Rechner gehört die Maus dem Spieler, über dessen Feld sie zuletzt war.</p>
       </div>
@@ -196,7 +245,7 @@
     <p class="status a-fussnote" id="lobbyStatus" aria-live="polite"></p>
     <button id="btnBack" class="a-knopf text zurueck-esc">Zurück <kbd>Esc</kbd></button>
     <p class="hint a-fussnote">Dein Freund öffnet den Einladungslink oder gibt den Code im Spiel selbst ein.
-      Online steuert jeder sein eigenes Feld mit beiden Tastenbelegungen oder mit der Maus.</p>
+      <span class="nur-maus">Online steuert jeder sein eigenes Feld mit beiden Tastenbelegungen oder mit der Maus.</span></p>
   </div>
 </div>
 <!-- Ende des Spiels: Sheet über der letzten Runde -->
@@ -212,6 +261,15 @@
     </div>
   </div>
 </div>
+<!-- Pause: nur mit dem Finger (am Rechner führt Esc direkt ins Menü) -->
+<div id="pause" class="a-abdunkeln" hidden>
+  <div class="card a-sheet" role="dialog" aria-modal="true" aria-labelledby="pauseTitel">
+    <h2 class="a-titel a-titel1" id="pauseTitel">Pause</h2>
+    <p class="a-sub" id="pauseText"></p>
+    <button id="btnWeiter" class="a-knopf breit" type="button">Weiter</button>
+    <div class="a-liste wege"><a class="a-zeile" href="#" id="btnPauseWeg"></a></div>
+  </div>
+</div>
 <script>
 'use strict';
 const W = 1280, H = 720, G = 4, CELL = 92, BOARD = G * CELL;
@@ -221,14 +279,16 @@ let scale = 1, dpr = 1;
 let VX = 0, VY = 0;
 function resize() {
   dpr = window.devicePixelRatio || 1;
-  scale = Math.min(innerWidth / W, innerHeight / H);
-  VX = (innerWidth - W * scale) / 2; VY = (innerHeight - H * scale) / 2;
+  L = fingerLage ? lageFinger(innerWidth, innerHeight, raender(), zuZweit(), Math.max(0, myIdx())) : LAGE_MAUS;
+  // Mit dem Finger liegt alles gleich in Bildschirmpixeln, sonst im gestreckten 16:9-Feld
+  scale = L.finger ? 1 : Math.min(innerWidth / W, innerHeight / H);
+  VX = L.finger ? 0 : (innerWidth - W * scale) / 2; VY = L.finger ? 0 : (innerHeight - H * scale) / 2;
   cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px';
   cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr);
 }
 // Das ganze Fenster in Spielkoordinaten (für Hintergrund und Schleier bis an den Rand)
 const view = () => ({ x: -VX / scale, y: -VY / scale, w: cv.width / dpr / scale, h: cv.height / dpr / scale });
-addEventListener('resize', resize); resize();
+addEventListener('resize', resize);   // zum ersten Mal gerechnet wird, sobald Felder und Spielzustand feststehen (Lage)
 
 // ---- Farben: iOS-Systemfarben aus Apfel (../rikoschett/apfel/apfel.js), Hell und Dunkel (anthrazit).
 // Die Wahl gilt für alle Spiele (thema.js, localStorage 'spiele-theme'). ----
@@ -368,7 +428,7 @@ const UI_NEU = document.documentElement.classList.contains('ui-neu');
     zellen.map(([cx, cy]) => `<rect x="${x + 2.5 + cx * 5.9}" y="${6.5 + cy * 5.9}" width="5.1" height="5.1" rx="1.3" fill="${c}"/>`).join('');
   const A = [[0, 0], [1, 0], [0, 1], [1, 1], [0, 3], [1, 3], [2, 3], [3, 3]], B = [[0, 0], [1, 0], [2, 0], [1, 1], [3, 2], [3, 3]];
   const WER = {
-    '2p': ['Zu zweit', 'eine Tastatur, zwei Felder', feld(2, 'var(--p1)', A) + feld(34, 'var(--p2)', B)],
+    '2p': ['Zu zweit', '<span class="nur-maus">eine Tastatur, zwei Felder</span><span class="nur-finger">ein Gerät, zwei Felder</span>', feld(2, 'var(--p1)', A) + feld(34, 'var(--p2)', B)],
     bot: ['Gegen den Bot', '', feld(2, 'var(--p1)', A) + feld(34, 'var(--a-grau)', B)],
     online: ['Online', 'mit einem Freund über einen Code', '<path d="M16 4Q32-9 48 4" stroke="var(--a-label3)" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="2 4" fill="none"/>' + feld(2, 'var(--p1)', A) + feld(34, 'var(--p2)', B)],
   };
@@ -475,7 +535,107 @@ let particles = [], floats = [], flyers = [];
 let net = null, netEvents = [];
 const isClient = () => !!(net && net.role === 'client');
 const myIdx = () => net ? (net.role === 'host' ? 0 : 1) : -1;
+const zuZweit = () => !net && mode === '2p';
 const newPool = () => Array.from({ length: POOL_N }, () => ({ p: null, t: 0, dead: 0, pop: 0, key: '' }));
+
+// ---- Lage ----
+// Wo Felder, Pool und Knöpfe liegen. Mit Maus und Tastatur immer gleich (16:9, gestreckt); mit dem Finger wird die Lage aus
+// Fenster, sicheren Rändern und Spielart gerechnet, in Bildschirmpixeln und so groß wie möglich:
+//   quer            links und rechts die Felder, dazwischen der Pool
+//   hoch, allein    eigenes Feld groß unten, darüber der Pool, der Gegner klein oben (gilt auch online)
+//   hoch, zu zweit  beide Felder gleich groß, ihr sitzt euch gegenüber: oben steht die Schrift für Spieler 2 richtig herum
+// feld: je Spieler { x, y, c = Kästchen }, karten: Plätze im Pool { x, y, s }; kopf, klau, leer, hand (Drehen) und status
+// (Klau-Anzeige des Gegners): je Spieler ein Rechteck { x, y, w, h } oder null; u: Maßstab für Schrift und Abstände
+const LAGE_MAUS = { finger: false, hoch: false, kopfueber: -1, mx: W / 2, my: H / 2, feld: BX.map(x => ({ x, y: BOARD_Y, c: CELL })) };
+let L = LAGE_MAUS, fingerLage = false, lageKey = 'maus';
+function raender() {
+  const c = getComputedStyle(document.getElementById('rand')), px = v => parseFloat(v) || 0;
+  return { o: px(c.paddingTop), r: px(c.paddingRight), u: px(c.paddingBottom), l: px(c.paddingLeft) };
+}
+// w, h: Fenster; r: sichere Ränder { o, r, u, l }; zwei: beide Felder werden bedient; ich: sonst der Platz des Spielers
+function lageFinger(w, h, r, zwei, ich) {
+  const hoch = h > w, u = clamp(Math.min(w, h) / 400, 0.85, 1.5), g = Math.round(8 * u), geg = 1 - ich;
+  const l = Math.max(r.l, g), re = w - Math.max(r.r, g), o = Math.max(r.o, 6), un = h - Math.max(r.u, g), b = re - l, hh = un - o;
+  const A = { finger: true, hoch, zwei, u, kopfueber: zwei && hoch ? 1 : -1, mx: w / 2, my: h / 2, feld: [], karten: [], kopf: [],
+    klau: [null, null], leer: [null, null], hand: [null, null], status: [null, null], timer: null, titel: null, pause: null };
+  if (!hoch) {
+    const kopf = Math.max(44, 38 * u), reihe = Math.max(60, 52 * u), klau = Math.max(48, 42 * u);
+    let G1 = 14 * u;   // zwischen Feld und Pool
+    const c = Math.floor(Math.min((hh - kopf - reihe - 2 * g) / 4, (b - 2 * G1 - g) / 10.6));
+    const s = Math.floor(Math.min((b - 2 * G1 - g - 8 * c) / 2, c * 1.9, (4 * c + reihe - klau - 2 * g - 6) / 2)), pw = 2 * s + g;
+    G1 += Math.min((b - 8 * c - pw - 2 * G1) / 3, 28 * u);
+    const x0 = l + (b - 8 * c - pw - 2 * G1) / 2, y0 = o + (hh - kopf - reihe - 4 * c - 2 * g) / 2, fy = y0 + kopf + g;
+    const px = x0 + 4 * c + G1, ry = fy + 4 * c + g;
+    A.feld = [{ x: x0, y: fy, c }, { x: px + pw + G1, y: fy, c }];
+    A.pause = { x: px + pw / 2 - 22, y: y0 + (kopf - 44) / 2 };
+    for (let i = 0; i < 2; i++) {
+      const x = A.feld[i].x;
+      A.kopf[i] = { x, y: y0, w: 4 * c, h: kopf };
+      if (!zwei && i !== ich) { A.status[i] = { x, y: ry, w: 4 * c, h: 44 }; continue; }
+      // Drehen außen unter dem Daumen, „Feld leeren“ innen
+      const hw = Math.round((4 * c - 12) * 0.56), lw = 4 * c - 12 - hw;
+      A.hand[i] = { x: i ? x + lw + 12 : x, y: ry, w: hw, h: reihe };
+      A.leer[i] = { x: i ? x : x + hw + 12, y: ry + (reihe - 48) / 2, w: lw, h: 48 };
+      A.klau[i] = zwei ? { x: px + i * (s + g), y: fy, w: s, h: klau } : { x: px, y: fy, w: pw, h: klau };
+    }
+    const ky = fy + klau + g;
+    for (let i = 0; i < POOL_N; i++) A.karten.push({ x: px + (i % 2) * (s + g), y: ky + ((i / 2) | 0) * (s + g), s });
+    A.timer = { x: px, y: ky + 2 * s + 2 * g, w: pw };
+    if (ry + reihe - A.timer.y > 24) A.titel = { x: px + pw / 2, y: A.timer.y + 18 * u };
+  } else if (!zwei) {
+    const s = Math.floor(Math.min((b - 3 * g) / 4, 118 * u)), kopf = 34 * Math.max(1, u), reihe = Math.max(60, 56 * u);
+    const frei = hh - s - 6 - kopf - reihe - 6 * g;   // bleibt für beide Felder
+    const c = Math.floor(Math.min(b / 4, frei / 5.4)), br = Math.min(b, Math.max(4 * c, 300 * u)), rx = l + (b - br) / 2;
+    const c2 = Math.floor(clamp(Math.min(frei / 4 - c, (br - 2 * g - 10 - 170 * u) / 4), 20, c * 0.62));   // neben dem Feld bleibt Platz für Namen und Pause
+    const luft = Math.max(0, (frei - 4 * c - 4 * c2) / 3);
+    const py = o + 4 * c2 + 2 * g + luft, ry = un - reihe, pw = 4 * s + 3 * g, px = l + (b - pw) / 2, bx = l + (b - 4 * c) / 2, by = ry - g - 4 * c;
+    A.feld[geg] = { x: rx + 6, y: o + 6, c: c2 }; A.feld[ich] = { x: bx, y: by, c };
+    const ix = rx + 4 * c2 + 2 * g + 10, iw = rx + br - ix;
+    A.pause = { x: rx + br - 44, y: o + 8 + kopf };
+    A.kopf[geg] = { x: ix, y: o + 4, w: iw, h: kopf }; A.status[geg] = { x: ix, y: o + 8 + kopf, w: iw - 44 - 12, h: 40 };
+    A.kopf[ich] = { x: bx, y: by - g - kopf, w: 4 * c, h: kopf };
+    const lw = Math.round(br * 0.27), kw = Math.round((br - lw - 12 - g) * 0.5), hw = br - lw - 12 - g - kw;
+    A.hand[ich] = { x: rx, y: ry, w: hw, h: reihe }; A.klau[ich] = { x: rx + hw + g, y: ry, w: kw, h: reihe };
+    A.leer[ich] = { x: rx + br - lw, y: ry, w: lw, h: reihe };
+    for (let i = 0; i < POOL_N; i++) A.karten.push({ x: px + i * (s + g), y: py, s });
+    A.timer = { x: px, y: py + s + g, w: pw };
+  } else {
+    // unten Spieler 1: Feld, darunter sein Name, rechts die Knöpfe. Spieler 2 ist dasselbe, am Mittelpunkt gespiegelt
+    // Die Knöpfe brauchen neben jedem Feld 44 + 44 + 44 + 60: auf ganz kleinen Handys gibt der Pool dafür Platz ab
+    const sg = Math.round(6 * u), s = Math.floor(Math.min((b - 3 * g) / 4, 100 * u, Math.max(44, hh - 3 * g - 6 - 2 * (194 + 3 * sg))));
+    const kopf = 34 * Math.max(1, u), halb = (hh - s - 3 * g - 6) / 2, sw = Math.max(84, 92 * u);
+    const c = Math.floor(Math.min((halb - kopf - g) / 4, (b - sw - 2 * g) / 4));
+    const x = l + (b - 4 * c - 2 * g - sw) / 2, sx = x + 4 * c + 2 * g, hoehe = 4 * c + g + kopf, y = un - hoehe;
+    const spiegel = q => ({ ...q, x: l + re - q.x - q.w, y: o + un - q.y - q.h });
+    A.feld = [{ x, y, c }, { ...spiegel({ x, y, w: 4 * c, h: 4 * c }), c }];
+    const platz = Math.max(148, hoehe - 44 - 3 * sg), hk = clamp((platz - 44) * 0.42, 44, 80), hd = Math.min(112, platz - 44 - hk);
+    const hand = { x: sx, y: un - hd, w: sw, h: hd }, klau = { x: sx, y: hand.y - sg - hk, w: sw, h: hk }, leer = { x: sx, y: klau.y - sg - 44, w: sw, h: 44 };
+    const teile = { kopf: { x, y: y + 4 * c + g, w: 4 * c, h: kopf }, klau, leer, hand };
+    for (const k in teile) A[k] = [teile[k], spiegel(teile[k])];
+    A.pause = { x: sx + (sw - 44) / 2, y: (y + leer.y - sg - 44) / 2 };
+    const pw = 4 * s + 3 * g, px = l + (b - pw) / 2, py = (o + un) / 2 - s / 2;
+    for (let i = 0; i < POOL_N; i++) A.karten.push({ x: px + i * (s + g), y: py, s });
+    A.timer = { x: px, y: py + s + g * 0.75, w: pw };
+  }
+  return A;
+}
+// Vor jedem Bild und jeder Berührung: passt die Lage noch zu Fenster, Spielart und Eingabegerät? Wahr, wenn sie neu ist.
+// Wer zwischendurch eine Taste drückt, behält die Lage bis zum Ende der Runde, sonst spränge sie hin und her, wenn einer
+// tippt und der andere Tasten nutzt. Die Maus stellt sofort um (mausDran).
+function lageSync() {
+  if (Finger.aktiv()) fingerLage = true;
+  else if (fingerLage && state !== 'play' && !finger.size && performance.now() - fingerT > 1000) fingerLage = false;
+  const key = fingerLage ? [innerWidth, innerHeight, devicePixelRatio, zuZweit(), myIdx()].join() : 'maus';
+  if (key === lageKey) return false;
+  lageNeu(key);
+  return true;
+}
+function lageNeu(key) { lageKey = key; fingerAus(); particles = []; floats = []; flyers = []; resize(); }
+// Punkt in der Lage der Maus und zurück: so gehen Punkte auf einem Feld übers Netz, denn der Freund kann eine andere Lage haben
+const insNetz = (i, [x, y]) => { const f = L.feld[i]; return [BX[i] + (x - f.x) / f.c * CELL, BOARD_Y + (y - f.y) / f.c * CELL]; };
+const ausNetz = (i, [x, y]) => { const f = L.feld[i]; return [f.x + (x - BX[i]) / CELL * f.c, f.y + (y - BOARD_Y) / CELL * f.c]; };
+const feldMitte = i => { const f = L.feld[i]; return [f.x + G * f.c / 2, f.y + G * f.c / 2]; };
+resize();
 
 // Bot-Stufen:
 //   speed = s pro Schritt (bewegen/drehen), think = Überlegen nach dem Nehmen, rest = Pause nach dem Setzen
@@ -573,7 +733,7 @@ function startRound() {
   for (const s of pool) { s.p = genShared(); s.pop = 1; }
   poolT = POOL_REFRESH;
   particles = []; floats = []; flyers = []; winner = null;
-  held.clear();
+  held.clear(); fingerAus();
   state = 'count'; stateT = 2.4;
 }
 
@@ -607,7 +767,7 @@ function grab(pl, i) {
   }
   if (pl.bot && !pl.hand) pl.bot.plan = null;
 }
-function cellCenter(pl, x, y) { return [BX[pl.i] + (x + 0.5) * CELL, BOARD_Y + (y + 0.5) * CELL]; }
+function cellCenter(pl, x, y) { const f = L.feld[pl.i]; return [f.x + (x + 0.5) * f.c, f.y + (y + 0.5) * f.c]; }
 function cellFx(pl, X, Y) {
   const [px, py] = cellCenter(pl, X, Y);
   for (let k = 0; k < 4; k++)
@@ -627,9 +787,10 @@ function place(pl) {
   if (pl.filled >= pl.open) winRound(pl);
 }
 function stealFx(pl, op, from, piece) {
+  const [tx, ty] = feldMitte(pl.i), [x, y] = feldMitte(op.i);
   op.shake = 0.4;
-  flyers.push({ p: piece, fx: from[0], fy: from[1], tx: BX[pl.i] + BOARD / 2, ty: BOARD_Y + BOARD / 2, t: 0, c: pl.color, ink: pl.ink });
-  floats.push({ x: BX[op.i] + BOARD / 2, y: BOARD_Y + BOARD / 2, text: 'Geklaut!', c: pl.color, t: 1.1 });
+  flyers.push({ p: piece, fx: from[0], fy: from[1], tx, ty, t: 0, c: pl.color, ink: pl.ink });
+  floats.push({ x, y, i: op.i, text: 'Geklaut!', c: pl.color, t: 1.1 });
 }
 // Klauen nimmt dem Gegner die Form aus der Hand. Die eigene wandert, wenn Platz ist, zurück in den Pool.
 function steal(pl) {
@@ -644,7 +805,7 @@ function steal(pl) {
   if (op.bot) op.bot.plan = null;
   if (pl.bot) pl.bot.plan = null;
   stealFx(pl, op, from, take);
-  rec(['st', pl.i, r2(from[0]), r2(from[1]), ser(take)]);
+  rec(['st', pl.i, ...insNetz(op.i, from).map(r2), ser(take)]);
   sfx('steal', 1, pl.i);
 }
 // „Feld leeren“: setzt nur das eigene Feld zurück, die Form in der Hand bleibt
@@ -659,7 +820,8 @@ function resetBoard(pl) {
 }
 function resetFx(pl) {
   pl.shake = 0.25; pl.resetFlash = 0.45;
-  floats.push({ x: BX[pl.i] + BOARD / 2, y: BOARD_Y + BOARD / 2, text: 'Geleert', c: pl.color, t: 0.9 });
+  const [x, y] = feldMitte(pl.i);
+  floats.push({ x, y, i: pl.i, text: 'Geleert', c: pl.color, t: 0.9 });
 }
 function winRound(pl) {
   pl.wins++; winner = pl; held.clear();
@@ -797,7 +959,7 @@ function keyAction(k, c) {
 }
 addEventListener('keydown', e => {
   // Knöpfe und Zeilen im Ende-Sheet lösen mit Leertaste und Enter selbst aus
-  if (e.target instanceof Element && e.target.closest('#ende') && ['Space', 'Enter', 'NumpadEnter'].includes(e.code)) return;
+  if (e.target instanceof Element && e.target.closest('#ende,#pause') && ['Space', 'Enter', 'NumpadEnter'].includes(e.code)) return;
   if (state === 'menu') {
     if (e.code === 'Escape' && !$('lobby').hidden) closeLobby();
     // Leertaste oder Enter startet, auch wenn nichts den Fokus hat (Los bekommt ihn nicht mehr von selbst, damit
@@ -807,6 +969,7 @@ addEventListener('keydown', e => {
     }
     return;
   }
+  if (pauseAuf) { if (e.code === 'Escape') pauseZu(); return; }
   if (e.code === 'Escape') { if (net) leaveOnline(''); else showMenu(); return; }
   if (GAME_CODES.has(e.code)) e.preventDefault();
   if (state === 'matchEnd' && stateT <= 1.6 && (e.code === 'Space' || e.code === 'Enter') && !e.repeat) { rematch(); return; }
@@ -824,7 +987,7 @@ addEventListener('keydown', e => {
   }
 });
 addEventListener('keyup', e => held.delete(e.code));
-addEventListener('blur', () => { held.clear(); drag = null; });
+addEventListener('blur', () => { held.clear(); drag = null; fingerAus(); });
 
 // ---- Maus ----
 // Linksklick auf eine Form im Pool nimmt sie, Klick aufs Feld setzt sie (oder ziehen und loslassen).
@@ -865,7 +1028,15 @@ function aimAt(pl, h) {
   doAction(pl, ['to', h.cx, h.cy]);
 }
 function rematch() { if (net && net.toLobby) return; if (isClient()) netSend({ t: 'rematch' }); else startMatch(mode); }
+// Nach einer Berührung schicken manche Browser noch nachgemachte Mausereignisse: die zählen nicht. Eine echte Maus
+// übernimmt, sobald Finger.aktiv() umschaltet (ein paar Sekunden ohne Finger), und stellt die Lage sofort wieder um.
+function mausDran() {
+  if (performance.now() - fingerT < 800 || Finger.aktiv()) return false;
+  if (L.finger) { fingerLage = false; lageNeu('maus'); }
+  return true;
+}
 cv.addEventListener('mousemove', e => {
+  if (!mausDran()) return;
   const [x, y] = canvasPos(e), h = hitTest(x, y);
   hover = h; mouse = [x, y];
   if (!net && mode !== 'bot' && (h.kind === 'board' || h.kind === 'steal')) mouseSide = h.side;
@@ -877,6 +1048,7 @@ cv.addEventListener('mousemove', e => {
 });
 cv.addEventListener('mouseleave', () => { hover = null; });
 cv.addEventListener('mousedown', e => {
+  if (!mausDran()) return;
   initAudio();
   const [x, y] = canvasPos(e), h = hitTest(x, y);
   if (state === 'matchEnd' && stateT <= 1.6 && e.button === 0) { rematch(); return; }
@@ -920,6 +1092,121 @@ cv.addEventListener('wheel', e => {
   wheelAcc = 0; wheelT = now;
   if (hover.kind === 'board') { lastAim = ''; aimAt(pl, hover); }
 }, { passive: false });
+
+// ---- Finger ----
+// Ziehen: Finger auf eine Form im Pool, aufs eigene Feld ziehen, loslassen setzt. Die Form schwebt dabei vor dem Finger (für
+// Spieler 2 im Hochformat nach unten, er sitzt gegenüber) und landet dort, wo man sie sieht, nicht unter dem Finger.
+// Drehen: Knopf „Drehen“ (zeigt die Form in der Hand) oder beim Ziehen mit einem weiteren Finger auf die eigene Seite tippen.
+// Jeder Finger macht genau eins (art):
+//   wahl  zu zweit: liegt auf einer Form im Pool, die noch niemandem gehört. Wohin er zieht, entscheidet, wer sie nimmt;
+//         so lange ist sie für andere Finger reserviert. Gegen den Bot und online wird sofort genommen
+//   zug   zieht die Form in der Hand von pl
+//   hand  liegt auf „Drehen“: loslassen dreht, wegziehen zieht die Form von dort aufs Feld
+//   tot   hat seine Aufgabe erledigt oder darf nichts
+const finger = new Map(); // pointerId -> { art, x, y, sx, sy, weit, … }
+const HEBEN = 34, WAHL_WEG = 24;   // Abstand der Form vom Finger; so weit zieht man, bis zu zweit feststeht, wem sie gehört
+let fingerT = -Infinity;
+// alle Finger vergessen (Pause, neue Runde, Gerät gedreht): die Form bleibt in der Hand, gesetzt wird nichts
+function fingerAus() { for (const f of finger.values()) f.art = 'tot'; }
+// Gast: bis der Gastgeber das Nehmen bestätigt, kennt nur der Finger die Form
+const wartet = () => isClient() && net.pending.some(x => x.a[0] === 'gr');
+const stueck = f => wartet() && f.p ? f.p : f.pl.hand;
+const zugVon = pl => { for (const f of finger.values()) if (f.art === 'zug' && f.pl === pl && stueck(f)) return f; return null; };
+const drin = (q, x, y, p = 0) => !!q && x >= q.x - p && x <= q.x + q.w + p && y >= q.y - p && y <= q.y + q.h + p;
+const seite = (x, y) => L.hoch ? (y > L.my ? 0 : 1) : (x < L.mx ? 0 : 1);
+function fingerTreffer(x, y) {
+  for (let i = 0; i < 2; i++) for (const kind of ['klau', 'leer', 'hand']) if (drin(L[kind][i], x, y, 3)) return { kind, side: i };
+  const i = L.karten.findIndex(k => drin({ x: k.x, y: k.y, w: k.s, h: k.s }, x, y, 4));
+  if (i >= 0) return { kind: 'karte', i };
+  for (let side = 0; side < 2; side++) { const f = L.feld[side]; if (drin({ x: f.x, y: f.y, w: G * f.c, h: G * f.c }, x, y, 6)) return { kind: 'feld', side }; }
+  return { kind: 'none' };
+}
+// Mitte der schwebenden Form. Vom Feld oder Drehknopf aus hebt sie sich erst beim Ziehen: ein Tipp trifft das Kästchen darunter
+function schwebe(f) {
+  const p = stueck(f), c = L.feld[f.pl.i].c, t = f.vonPool ? 1 : clamp((f.weit - 10) / 30, 0, 1);
+  return [f.x, f.y + (L.kopfueber === f.pl.i ? 1 : -1) * t * (HEBEN + p.h * c / 2)];
+}
+// Ziel aus der schwebenden Form rechnen und bei Änderung melden (dieselbe Nachricht wie mit der Maus). Falsch neben dem Feld
+function zielen(f) {
+  const p = stueck(f), F = L.feld[f.pl.i], [x, y] = schwebe(f), rand = F.c * 0.7;
+  f.ueber = x > F.x - rand && x < F.x + G * F.c + rand && y > F.y - rand && y < F.y + G * F.c + rand;
+  if (!f.ueber) return false;
+  const cx = clamp(Math.round((x - F.x) / F.c - p.w / 2), 0, G - p.w), cy = clamp(Math.round((y - F.y) / F.c - p.h / 2), 0, G - p.h);
+  const key = [cx, cy, p.w, p.h].join();
+  if (key !== f.ziel) { f.ziel = key; doAction(f.pl, ['to', cx + Math.floor((p.w - 1) / 2), cy + Math.floor((p.h - 1) / 2)]); }
+  return true;
+}
+function drehen(pl) {
+  const f = zugVon(pl);
+  if (!f && !pl.hand) { playSfx('nope'); return; }
+  if (f && wartet()) f.p = rotCW(f.p);
+  doAction(pl, ['rot', 1]);
+  if (f) { f.ziel = ''; zielen(f); }
+}
+function zugStart(f, pl, vonPool) { f.art = 'zug'; f.pl = pl; f.vonPool = vonPool; f.ziel = ''; f.ueber = false; f.t0 = time; }
+function nehmen(f, pl, i) {
+  f.p = pool[i].p;
+  doAction(pl, ['gr', i]);
+  if (f.p) zugStart(f, pl, true); else f.art = 'tot';
+}
+function fingerAb(id, x, y) {
+  fingerT = performance.now(); fingerLage = true;   // nicht auf Finger.aktiv() warten: das schaltet erst nach dem ersten Tipp um
+  const f = { art: 'tot', x, y, sx: x, sy: y, weit: 0 };
+  finger.set(id, f);
+  // Hat erst diese Berührung die Lage umgestellt, galt sie noch der alten
+  if (lageSync() || state !== 'play' || pauseAuf || players.length !== 2) return;
+  const h = fingerTreffer(x, y), zwei = zuZweit();
+  const pl = players[zwei ? (h.side === undefined ? seite(x, y) : h.side) : Math.max(0, myIdx())];
+  if (h.side !== undefined && h.side !== pl.i) h.kind = 'none';   // Feld des Gegners
+  if (h.kind === 'klau') { doAction(pl, ['st']); return; }
+  if (zwei && h.kind === 'karte') {
+    if (pool[h.i].p && ![...finger.values()].some(o => o.art === 'wahl' && o.i === h.i)) { f.art = 'wahl'; f.i = h.i; }
+    return;
+  }
+  // Wer schon zieht, dreht mit jedem weiteren Finger, auch auf „Feld leeren“: das wäre da nie gewollt
+  if (zugVon(pl)) { drehen(pl); return; }
+  if (h.kind === 'leer') doAction(pl, ['rs']);
+  else if (h.kind === 'karte') nehmen(f, pl, h.i);
+  else if (h.kind === 'hand') { if (pl.hand) { f.art = 'hand'; f.pl = pl; } else playSfx('nope'); }
+  else if (h.kind === 'feld' && pl.hand) { zugStart(f, pl, false); zielen(f); }
+}
+function fingerZug(id, x, y) {
+  const f = finger.get(id);
+  if (!f) return;
+  fingerT = performance.now();
+  f.x = x; f.y = y; f.weit = Math.max(f.weit, Math.hypot(x - f.sx, y - f.sy));
+  if (state !== 'play') return;
+  if (f.art === 'wahl') {
+    const d = L.hoch ? f.sy - y : x - f.sx;   // kleiner als 0: zu Spieler 1
+    if (Math.abs(d) < WAHL_WEG) return;
+    const pl = players[d < 0 ? 0 : 1];
+    if (zugVon(pl) || !pool[f.i].p) { f.art = 'tot'; return; }   // zieht schon eine andere
+    nehmen(f, pl, f.i);
+  } else if (f.art === 'hand' && f.weit > 12) zugStart(f, f.pl, false);
+  if (f.art !== 'zug') return;
+  if (stueck(f)) zielen(f); else f.art = 'tot';   // geklaut
+}
+function fingerAuf(id, x, y, abbruch) {
+  const f = finger.get(id);
+  if (!f) return;
+  if (!abbruch) fingerZug(id, x, y);
+  fingerT = performance.now();
+  finger.delete(id);
+  if (abbruch || state !== 'play') return;
+  if (f.art === 'hand') drehen(f.pl);
+  else if (f.art === 'zug' && stueck(f) && (!f.vonPool || f.weit > 12) && zielen(f)) doAction(f.pl, ['pl']);
+  else if (f.art === 'wahl') {
+    const k = L.karten[f.i];
+    floats.push({ x: L.mx, y: k.y + k.s / 2, i: -1, gr: 16, text: 'Aufs eigene Feld ziehen', c: INK, t: 1.1 });
+  }
+}
+const mitFinger = fn => e => { if (e.pointerType !== 'mouse') { e.preventDefault(); fn(e.pointerId, e.clientX, e.clientY, e.type === 'pointercancel'); } };
+cv.addEventListener('pointerdown', mitFinger(fingerAb));
+cv.addEventListener('pointermove', mitFinger(fingerZug));
+cv.addEventListener('pointerup', mitFinger((...a) => { initAudio(); fingerAuf(...a); }));   // Ton erlaubt der Browser erst beim Loslassen
+cv.addEventListener('pointercancel', mitFinger(fingerAuf));
+// keine nachgemachten Mausereignisse, kein Doppeltipp-Zoom (Safari braucht es am touchstart)
+cv.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
 
 // ---- Ton ----
 let ac = null;
@@ -1167,35 +1454,40 @@ function drawPool() {
 // Jedes Feld liegt auf einer weißen Karte; freie Kästchen grau, gelegte in der Spielerfarbe
 function drawBoard(pl) {
   const sx = pl.shake > 0 && !ruhig() ? Math.sin(time * 70) * pl.shake * 14 : 0;
-  const ox = BX[pl.i] + sx, oy = BOARD_Y;
-  karte(ox - 12, oy - 12, BOARD + 24, BOARD + 24, 26);
+  // In der Lage der Maus ist k = 1
+  const F = L.feld[pl.i], C = F.c, k = C / CELL, kopfueber = L.kopfueber === pl.i, rand = L.finger ? Math.min(12 * k, 5) : 12;
+  const ox = F.x + sx, oy = F.y;
+  karte(ox - rand, oy - rand, G * C + rand * 2, G * C + rand * 2, L.finger ? C * 0.14 + rand : 26);
   for (let y = 0; y < G; y++) for (let x = 0; x < G; x++) {
-    const v = pl.board[y * G + x], px = ox + x * CELL, py = oy + y * CELL;
+    const v = pl.board[y * G + x], px = ox + x * C, py = oy + y * C;
     if (v === -1 || v === undefined) continue;
-    if (v === 0) { rr(px + 3, py + 3, CELL - 6, CELL - 6, CELL * 0.14); ctx.fillStyle = TH.fuell3; ctx.fill(); }
-    else drawCell(px, py, CELL, pl.color, pl.ink, 1, pl.pop[y * G + x]);
+    if (v === 0) { rr(px + 3 * k, py + 3 * k, C - 6 * k, C - 6 * k, C * 0.14); ctx.fillStyle = TH.fuell3; ctx.fill(); }
+    else drawCell(px, py, C, pl.color, pl.ink, 1, pl.pop[y * G + x]);
   }
   if (state !== 'play') return;
   const fx = pl.fail > 0 && !ruhig() ? Math.sin(time * 90) * 5 : 0;
+  // Beim Ziehen mit dem Finger zeigt das Feld die Vorschau erst, wenn die Form darüber schwebt
+  const zug = L.finger ? zugVon(pl) : null;
+  if (zug && !zug.ueber) return;
   if (pl.hand) {
     const ok = fitsAt(pl.board, pl.hand, pl.cx, pl.cy);
     for (const [cx, cy] of pl.hand.cells) {
-      const px = ox + fx + (pl.cx + cx) * CELL, py = oy + (pl.cy + cy) * CELL;
-      if (ok) drawCell(px, py, CELL, pl.color, pl.ink, 1, 0, true);
+      const px = ox + fx + (pl.cx + cx) * C, py = oy + (pl.cy + cy) * C;
+      if (ok) drawCell(px, py, C, pl.color, pl.ink, 1, 0, true);
       else {
-        rr(px + 5, py + 5, CELL - 10, CELL - 10, 12);
+        rr(px + 5 * k, py + 5 * k, C - 10 * k, C - 10 * k, 12 * k);
         ctx.fillStyle = `rgba(${TH.badRgb},0.16)`; ctx.fill();
         ctx.setLineDash([7, 5]); ctx.lineWidth = 2.5; ctx.strokeStyle = BAD; ctx.stroke(); ctx.setLineDash([]);
       }
     }
     // geklaute Form: kleine Kapsel in der Spielerfarbe über der Form
-    if (pl.hand.stolen) {
-      const tx = ox + fx + (pl.cx + pl.hand.w / 2) * CELL, ty = oy + pl.cy * CELL - 12;
+    if (pl.hand.stolen && C > 40) {
+      const tx = ox + fx + (pl.cx + pl.hand.w / 2) * C, ty = oy + (kopfueber ? (pl.cy + pl.hand.h) * C + 12 : pl.cy * C - 12);
       ctx.font = '600 13px ' + UI; const tw = ctx.measureText('geklaut').width + 20;
       rr(tx - tw / 2, ty - 11, tw, 22, 11); ctx.fillStyle = pl.color; ctx.fill();
-      text('geklaut', tx, ty, 13, schriftAuf(pl.color), UI, 'center', 600);
+      herum(tx, ty, kopfueber, () => text('geklaut', 0, 0, 13, schriftAuf(pl.color), UI, 'center', 600));
     }
-  } else {
+  } else if (!L.finger) {
     const a = ruhig() ? 0.85 : 0.55 + 0.35 * Math.sin(time * 6);
     rr(ox + pl.cx * CELL + 5, oy + pl.cy * CELL + 5, CELL - 10, CELL - 10, 12);
     ctx.setLineDash([7, 6]); ctx.lineWidth = 2.5; ctx.strokeStyle = `rgba(${pl.rgb},${a})`; ctx.stroke(); ctx.setLineDash([]);
@@ -1215,6 +1507,123 @@ function drawHints() {
   text('Rechtsklick oder Mausrad dreht', W / 2, 625, 13, TEXT2);
   text(net ? 'Esc: Online-Spiel verlassen' : 'Esc: Menü', W / 2, 652, 13, MUTED, UI, 'center', 500);
 }
+// ---- Zeichnen mit dem Finger (Lage aus lageFinger, alles in Bildschirmpixeln) ----
+// Ursprung nach x, y; auf dem Kopf für den, der gegenüber sitzt
+function herum(x, y, um, fn) { ctx.save(); ctx.translate(x, y); if (um) ctx.rotate(Math.PI); fn(); ctx.restore(); }
+// Ein Rechteck der Lage zeichnen: fn(w, h) mit dem Ursprung in seiner linken oberen Ecke, vom Spieler aus gesehen
+function rahmen(q, i, fn) { herum(q.x + q.w / 2, q.y + q.h / 2, L.kopfueber === i, () => { ctx.translate(-q.w / 2, -q.h / 2); fn(q.w, q.h); }); }
+const groesse = n => Math.max(11, Math.round(n * L.u));
+// Text, der in w passt, sonst mit „…“ gekürzt
+function knapp(s, w, size, weight) {
+  ctx.font = `${weight} ${size}px ${UI}`;
+  if (ctx.measureText(s).width <= w) return s;
+  while (s.length > 1 && ctx.measureText(s + '…').width > w) s = s.slice(0, -1);
+  return s.trimEnd() + '…';
+}
+function balken(x, y, w, f, farbe) {
+  rr(x, y, w, 5, 2.5); ctx.fillStyle = TH.fuell; ctx.fill();
+  if (f > 0) { rr(x, y, Math.max(5, w * clamp(f, 0, 1)), 5, 2.5); ctx.fillStyle = farbe; ctx.fill(); }
+}
+function drawKopfFinger(pl) {
+  rahmen(L.kopf[pl.i], pl.i, (w, h) => {
+    const y = (h - 10) / 2, fig = groesse(20), s = groesse(15), rp = 4.5 * L.u, punkte = WINS_NEEDED * rp * 3.2;
+    namensPunkt(pl, fig / 2, y, 6, fig);
+    text(knapp(pl.name, w - fig - 12 - punkte, s, 600), fig + 6, y + 1, s, INK, UI, 'left', 600);
+    for (let k = 0; k < WINS_NEEDED; k++) {
+      ctx.beginPath(); ctx.arc(w - rp - k * rp * 3.2, y, rp, 0, Math.PI * 2); ctx.fillStyle = k < pl.wins ? pl.color : TH.fuell; ctx.fill();
+    }
+    balken(0, h - 8, w, pl.open ? pl.filled / pl.open : 0, pl.color);
+  });
+}
+// Klauen: bereit als Knopf in der Spielerfarbe, sonst füllt sich ein Balken. Beim Gegner (status) nur eine Anzeige
+function drawKlauFinger(pl) {
+  const bereit = pl.stealCd <= 0, f = 1 - pl.stealCd / STEAL_CD, knopf = L.klau[pl.i];
+  rahmen(knopf || L.status[pl.i], pl.i, (w, h) => {
+    if (!knopf) {
+      text(bereit ? 'Kann klauen' : 'Klauen', 0, 12, groesse(13), bereit ? pl.ink : TEXT2, UI, 'left', bereit ? 600 : 500);
+      if (!bereit) balken(0, 24, Math.min(w, 140 * L.u), f, pl.color);
+      return;
+    }
+    // kräftig und pulsierend, sobald der Gegner etwas in der Hand hat: dann gibt es etwas zu klauen
+    const lohnt = bereit && state === 'play' && !!players[1 - pl.i].hand;
+    ctx.globalAlpha = !bereit ? 1 : !lohnt ? 0.5 : ruhig() ? 1 : 0.88 + 0.12 * Math.sin(time * 6);
+    rr(0, 0, w, h, Math.min(h / 2, 24)); ctx.fillStyle = bereit ? pl.color : TH.fuell3; ctx.fill(); ctx.globalAlpha = 1;
+    text('Klauen', w / 2, h / 2 + (bereit ? 1 : -6), groesse(15), lohnt ? schriftAuf(pl.color) : bereit ? INK : TEXT2, UI, 'center', 600);
+    if (!bereit) balken(16, h / 2 + 8, w - 32, f, pl.color);
+  });
+}
+function drawLeerFinger(pl) {
+  const q = L.leer[pl.i];
+  if (!q) return;
+  rahmen(q, pl.i, (w, h) => {
+    const an = pl.filled > 0 && state === 'play', blitz = pl.resetFlash > 0 ? pl.resetFlash / 0.45 : 0, s = groesse(14);
+    rr(0, 0, w, h, Math.min(h / 2, 24)); ctx.fillStyle = blitz ? `rgba(${pl.rgb},${0.15 + blitz * 0.35})` : TH.fuell3; ctx.fill();
+    ctx.font = `600 ${s}px ${UI}`;
+    text(ctx.measureText('Feld leeren').width > w - 14 ? 'Leeren' : 'Feld leeren', w / 2, h / 2 + 1, s, an || blitz ? pl.ink : MUTED, UI, 'center', 600);
+  });
+}
+// Drehen: weiße Karte mit der Form in der Hand; ohne Form ein grauer Drehpfeil
+function drawHandFinger(pl) {
+  const q = L.hand[pl.i];
+  if (!q) return;
+  const p = state === 'play' ? pl.hand : null, gedrueckt = [...finger.values()].some(f => f.art === 'hand' && f.pl === pl);
+  if (p) karte(q.x, q.y, q.w, q.h, 18);
+  rahmen(q, pl.i, (w, h) => {
+    if (!p || gedrueckt) { rr(0, 0, w, h, 18); ctx.fillStyle = gedrueckt ? TH.fuell : TH.fuell3; ctx.fill(); }
+    const neben = w > h * 1.4, bw = neben ? w * 0.34 : w - 24, bh = neben ? h - 16 : h - 34;
+    const mx = neben ? w * 0.23 : w / 2, my = neben ? h / 2 : 7 + bh / 2;
+    // die Form so zeigen, wie sie auf dem Feld liegt, auch für den, der gegenüber sitzt
+    if (p) herum(mx, my, L.kopfueber === pl.i, () => { const c = Math.min(bw / p.w, bh / p.h, 15 * L.u); drawPiece(p, -p.w * c / 2, -p.h * c / 2, c, pl.color, pl.ink); });
+    else {
+      const r = Math.min(bw, bh, 26) * 0.36, ex = mx + r * Math.cos(-0.4), ey = my + r * Math.sin(-0.4);
+      ctx.save(); ctx.strokeStyle = MUTED; ctx.lineWidth = 2; ctx.lineCap = ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.arc(mx, my, r, 0.5, Math.PI * 2 - 0.4); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(ex - 5.5, ey - 0.5); ctx.lineTo(ex, ey); ctx.lineTo(ex + 1, ey - 6); ctx.stroke(); ctx.restore();
+    }
+    text('Drehen', neben ? w * 0.67 : w / 2, neben ? h / 2 + 1 : h - 14, groesse(14), p ? pl.ink : MUTED, UI, 'center', 600);
+  });
+}
+function drawPoolFinger() {
+  const gewaehlt = new Set([...finger.values()].filter(f => f.art === 'wahl').map(f => f.i));
+  L.karten.forEach(({ x, y, s }, i) => {
+    const q = pool[i], r = Math.min(22, s * 0.2);
+    if (!q || !q.p || gewaehlt.has(i)) {
+      rr(x, y, s, s, r); ctx.fillStyle = TH.fuell3; ctx.fill();
+      if (!q || !q.p) text('…', x + s / 2, y + s / 2 - 3, groesse(18), MUTED, UI, 'center', 600);
+      return;
+    }
+    karte(x, y, s, s, r);
+    const p = q.p, tot = q.dead > 0, cs = Math.min(s * 0.2, (s - 14) / p.w) * (1 + q.pop * 0.15), schrift = tot && s > 66;
+    drawPiece(p, x + s / 2 - p.w * cs / 2, y + s / 2 - p.h * cs / 2 - (schrift ? 8 : 0), cs, NEUTRAL.c, NEUTRAL.ink, tot ? 0.3 : 1);
+    if (schrift) text('passt nicht', x + s / 2, y + s - 10, 11, BAD, UI, 'center', 600);
+  });
+  if (state === 'play') balken(L.timer.x, L.timer.y, L.timer.w, poolT / POOL_REFRESH, poolT < 1 ? BAD : TH.grau);
+  if (L.titel && state !== 'count') text(`Runde ${round}`, L.titel.x, L.titel.y, groesse(13), TEXT2, UI, 'center', 500);
+}
+// Formen an den Fingern: noch niemandem zugeteilt grau und so groß wie im Pool, sonst in der Spielerfarbe und so groß wie auf dem Feld
+function drawFingerFormen() {
+  if (state !== 'play') return;
+  for (const f of finger.values()) {
+    if (f.art === 'wahl') {
+      const p = pool[f.i].p, k = L.karten[f.i], c = k.s * 0.22;
+      if (p) drawPiece(p, k.x + k.s / 2 + f.x - f.sx - p.w * c / 2, k.y + k.s / 2 + f.y - f.sy - p.h * c / 2, c, NEUTRAL.c, NEUTRAL.ink);
+    } else if (f.art === 'zug') {
+      const p = stueck(f);
+      if (!p) { f.art = 'tot'; continue; }   // geklaut
+      const [x, y] = schwebe(f), da = f.vonPool && !ruhig() ? clamp((time - f.t0) / 0.1, 0, 1) : 1, c = L.feld[f.pl.i].c * (0.5 + 0.5 * da);
+      ctx.save(); schatten('rgba(0,0,0,0.28)', 14, 6);
+      drawPiece(p, x - p.w * c / 2, y - p.h * c / 2, c, f.pl.color, f.pl.ink, f.ueber ? 0.82 : 0.95);
+      ctx.restore();
+    }
+  }
+}
+function drawFinger() {
+  for (const pl of players) { drawKopfFinger(pl); drawKlauFinger(pl); }
+  drawPoolFinger();
+  for (const pl of players) { drawBoard(pl); drawLeerFinger(pl); drawHandFinger(pl); }
+}
+// Beim Zählen vor der Runde: in zwei kurzen Zeilen, wie es mit dem Finger geht
+const FINGER_HILFE = ['Formen auf dein Feld ziehen', 'Drehen: Knopf oder zweiter Finger'];
 // Beim Ziehen außerhalb des Felds hängt die Form am Mauszeiger
 function drawDrag() {
   if (!drag || state !== 'play' || !drag.pl.hand || (hover && hover.kind === 'board' && hover.side === drag.pl.i)) return;
@@ -1243,29 +1652,33 @@ function drawOverlay() {
   if (isClient() && !net.gotSnap) {
     ctx.font = '600 20px ' + UI;
     const t = 'Warte auf den Host…', w = ctx.measureText(t).width + 56;
-    Apfel.glas(ctx, W / 2 - w / 2, H / 2 - 28, w, 56, 28, { dunkel: themeName === 'dark' });
-    text(t, W / 2, H / 2 + 1, 20, INK, UI, 'center', 600);
+    Apfel.glas(ctx, L.mx - w / 2, L.my - 28, w, 56, 28, { dunkel: themeName === 'dark' });
+    text(t, L.mx, L.my + 1, 20, INK, UI, 'center', 600);
   } else if (state === 'count') {
     // Zählen „3, 2, 1, Los!“: große Ziffern auf einer Glas-Kapsel, jede wächst kurz heran
     const n = Math.ceil(stateT / 0.8), txt = n > 0 ? String(n) : 'Los!';
     const k = ruhig() ? 1 : 0.88 + 0.12 * Math.min(1, (0.8 - (stateT % 0.8 || 0.8)) / 0.25 + 0.0001);
     schleier(0.55);
-    ctx.save(); ctx.translate(W / 2, H / 2 - 10); ctx.scale(k, k);
+    ctx.save(); ctx.translate(L.mx, L.my - 10); ctx.scale(k, k);
     ctx.font = '700 76px ' + UI;
     const bw = Math.max(132, ctx.measureText(txt).width + 64);
     Apfel.glas(ctx, -bw / 2, -66, bw, 132, 66, { dunkel: themeName === 'dark' });
     text(txt, 0, 4, 76, n > 0 ? INK : TH.blau, UI, 'center', 700);
     ctx.restore();
-    if (arenaIdx >= 0) text(`Runde ${round} · ${ARENAS[arenaIdx].name}`, W / 2, H / 2 + 90, 17, TEXT2, UI, 'center', 500);
+    if (arenaIdx >= 0) text(`Runde ${round} · ${ARENAS[arenaIdx].name}`, L.mx, L.my + 90, 17, TEXT2, UI, 'center', 500);
+    if (L.finger) for (const um of L.kopfueber >= 0 ? [false, true] : [false]) herum(L.mx, L.my - 10, um, () => {
+      FINGER_HILFE.forEach((z, i) => text(z, 0, 130 + i * 20, 14, INK, UI, 'center', 500));
+    });
   } else if ((state === 'roundEnd' || state === 'matchEnd') && winner) {
     schleier(0.7);
     if (endeAuf) return;   // das Ende steht im Sheet darüber
     // großer Moment: Glasblatt mit der Figur (oder dem Punkt) des Siegers, der Ansage und dem Stand in Spielerfarben
-    const big = state === 'matchEnd', an = ruhig() ? 1 : clamp((2.8 - stateT) / 0.35, 0, 1), k = 0.94 + 0.06 * (1 - Math.pow(1 - an, 3));
+    const big = state === 'matchEnd', an = ruhig() ? 1 : clamp((2.8 - stateT) / 0.35, 0, 1);
     const line = winLine(big);
     ctx.font = '700 34px ' + UI;
     const w = Math.max(460, ctx.measureText(line).width + 96), h = 236;
-    ctx.save(); ctx.globalAlpha = Math.min(1, an * 1.5); ctx.translate(W / 2, H / 2 - 4); ctx.scale(k, k);
+    const k = (0.94 + 0.06 * (1 - Math.pow(1 - an, 3))) * (L.finger ? Math.min(1, (innerWidth - 24) / w, (innerHeight - 24) / h) : 1);
+    ctx.save(); ctx.globalAlpha = Math.min(1, an * 1.5); ctx.translate(L.mx, L.my - 4); ctx.scale(k, k);
     Apfel.glas(ctx, -w / 2, -h / 2, w, h, 34, { dunkel: themeName === 'dark' });
     namensPunkt(winner, 0, -h / 2 + 52, 20, 56);
     text(line, 0, -h / 2 + 122, 34, INK, UI, 'center', 700);
@@ -1279,15 +1692,19 @@ function drawOverlay() {
   }
 }
 function draw() {
+  lageSync();
   ctx.setTransform(scale * dpr, 0, 0, scale * dpr, VX * dpr, VY * dpr);
   drawBackground();
   if (!players.length) { drawOverlay(); return; }
-  drawHeader();
-  for (const pl of players) drawStealMeter(pl);
-  drawPool();
-  drawPoolTimer();
-  for (const pl of players) { drawBoard(pl); drawResetButton(pl); }
-  drawHints();
+  if (L.finger) drawFinger();
+  else {
+    drawHeader();
+    for (const pl of players) drawStealMeter(pl);
+    drawPool();
+    drawPoolTimer();
+    for (const pl of players) { drawBoard(pl); drawResetButton(pl); }
+    drawHints();
+  }
   for (const f of flyers) {
     const e = 1 - Math.pow(1 - f.t, 3), cs = 26;
     const x = f.fx + (f.tx - f.fx) * e - f.p.w * cs / 2, y = f.fy + (f.ty - f.fy) * e - f.p.h * cs / 2 - Math.sin(f.t * Math.PI) * 80;
@@ -1300,14 +1717,16 @@ function draw() {
   ctx.globalAlpha = 1;
   // „Geklaut!“ und „Geleert“ auf einer Glas-Kapsel, damit sie auch über den Feldern lesbar bleiben
   for (const f of floats) {
-    const a = Math.min(1, f.t * 2);
-    ctx.font = '700 26px ' + UI;
-    const w = ctx.measureText(f.text).width + 44;
-    ctx.globalAlpha = a; Apfel.glas(ctx, f.x - w / 2, f.y - 26, w, 52, 26, { dunkel: themeName === 'dark' });
-    ctx.globalAlpha = a; text(f.text, f.x, f.y + 1, 26, f.c, UI, 'center', 700);
+    const a = Math.min(1, f.t * 2), s = f.gr || (L.finger ? Math.min(26, L.feld[f.i].c * 0.45) : 26);
+    ctx.font = `700 ${s}px ${UI}`;
+    const w = ctx.measureText(f.text).width + s * 44 / 26;
+    herum(f.x, f.y, f.i >= 0 && L.kopfueber === f.i, () => {
+      ctx.globalAlpha = a; Apfel.glas(ctx, -w / 2, -s, w, s * 2, s, { dunkel: themeName === 'dark' });
+      ctx.globalAlpha = a; text(f.text, 0, 1, s, f.c, UI, 'center', 700);
+    });
   }
   ctx.globalAlpha = 1;
-  drawDrag();
+  if (L.finger) drawFingerFormen(); else drawDrag();
   drawOverlay();
 }
 
@@ -1471,7 +1890,7 @@ function applySnap(m) {
   if (pool.length !== POOL_N) pool = newPool();
   const ar = clamp(m.ar | 0, 0, ARENAS.length - 1);
   const fresh = m.rd !== round || ar !== arenaIdx || (m.st === 'count' && state !== 'count');
-  if (fresh) { particles = []; floats = []; flyers = []; held.clear(); }
+  if (fresh) { particles = []; floats = []; flyers = []; held.clear(); fingerAus(); }
   demoOn = !!m.dm;
   state = m.st; stateT = +m.T || 0; poolT = +m.pt || 0; round = m.rd | 0; arenaIdx = ar;
   winner = m.wn === 0 || m.wn === 1 ? players[m.wn] : null;
@@ -1502,7 +1921,7 @@ function applySnap(m) {
     else if (e[0] === 'rs' && players[e[1]]) resetFx(players[e[1]]);
     else if (e[0] === 'st' && (e[1] === 0 || e[1] === 1)) {
       const piece = deser(e[4]);
-      if (piece) stealFx(players[e[1]], players[1 - e[1]], [+e[2] || 0, +e[3] || 0], piece);
+      if (piece) stealFx(players[e[1]], players[1 - e[1]], ausNetz(1 - e[1], [+e[2] || 0, +e[3] || 0]), piece);
     }
   }
   // Eigene, noch nicht bestätigte Bewegungen auf den Host-Stand draufrechnen
@@ -1536,7 +1955,7 @@ $('btnLink').onclick = () => copyText(inviteLink(), 'Link kopiert – schick ihn
 // ---- Menü & Schleife ----
 const menu = $('menu');
 function showMenu() {
-  state = 'menu'; held.clear(); drag = null;
+  state = 'menu'; held.clear(); drag = null; fingerAus(); pauseAuf = false;
   menu.hidden = false; $('lobby').hidden = true; $('menuMain').hidden = false;
   if (document.activeElement) document.activeElement.blur();
 }
@@ -1544,11 +1963,43 @@ function begin(m) {
   initAudio(); if (document.activeElement) document.activeElement.blur();
   $('menuStatus').textContent = '';
   menu.hidden = true; mouseSide = 0; startMatch(m);
+  // Android: Vollbild gibt den Platz der Browserleisten frei. Nicht Finger.vollbild(), das sperrt aufs Querformat
+  const html = document.documentElement;
+  if (Finger.aktiv() && !document.fullscreenElement && html.requestFullscreen) html.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
 }
+// ---- Pause (nur mit dem Finger) ----
+// Gegen den Bot und zu zweit steht das Spiel still. Online läuft es weiter, das Blatt ist dann nur der Weg hinaus.
+let pauseAuf = false;
+const pausiert = () => pauseAuf && !net;
+const imSpiel = () => ['count', 'play', 'roundEnd'].includes(state) && players.length === 2;
+function pauseZeigen() {
+  if (pauseAuf || !imSpiel()) return;
+  pauseAuf = true; held.clear(); fingerAus();
+  $('pauseTitel').textContent = net ? 'Online-Spiel' : 'Pause';
+  $('pauseText').textContent = `Runde ${round} · ${players[0].wins} : ${players[1].wins}` + (net ? ' · Das Spiel läuft weiter.' : '');
+  $('btnPauseWeg').className = 'a-zeile ' + (net ? 'rot' : 'nav');
+  $('btnPauseWeg').textContent = net ? 'Spiel verlassen' : 'Zum Menü';
+}
+function pauseZu() { pauseAuf = false; }
+// Knöpfe im Spiel und in seinen Sheets: lösen schon beim Loslassen aus, auch während noch ein anderer Finger liegt
+// (Finger.tipp). Der Klick, den der Browser nach einem einzelnen Tipp hinterherschickt, träfe sonst, was inzwischen
+// darunter liegt (das Menü), also wird er verschluckt.
+let klickSperre = -Infinity;
+addEventListener('click', e => { if (performance.now() < klickSperre) { e.stopPropagation(); e.preventDefault(); } }, true);
+function tippKnopf(el, fn) {
+  Finger.tipp(el, e => { if (e.type !== 'click') klickSperre = performance.now() + 400; e.preventDefault(); fn(); });
+}
+tippKnopf($('touchPause'), pauseZeigen);
+tippKnopf($('btnWeiter'), pauseZu);
+tippKnopf($('btnPauseWeg'), () => { if (net) leaveOnline(''); else showMenu(); });
+// Handy weggesteckt oder App gewechselt: ein Spiel ohne Netz hält an
+document.addEventListener('visibilitychange', () => { if (document.hidden && L.finger && !net) pauseZeigen(); });
 // ---- Ende als Sheet, Leiste oben ----
 // Das Ende steht in einem Sheet über der letzten Runde, sobald man weiterspielen kann (Leertaste, Enter oder „Noch mal“).
 // Zurück und Hell/Dunkel liegen über allem und sind nur weg, solange gespielt wird.
-let endeAuf = false, endeSchluessel = '';
+let endeAuf = false, endeSchluessel = '', endeT = 0;
+// Wer am Rundenende noch tippt, soll nicht aus Versehen „Noch mal“ treffen
+const endeZuFrueh = () => Finger.aktiv() && performance.now() - endeT < 700;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function endeZeigen() {
   const lobby = !!(net && net.connected && !net.toLobby), runden = players[0].wins + players[1].wins;
@@ -1568,13 +2019,18 @@ function syncUi() {
   const key = auf ? [winner.i, players[0].wins, players[1].wins, players[0].name, players[1].name, players[0].color, players[1].color,
     !!(net && net.connected && !net.toLobby), !!net].join('|') : '';
   if (key !== endeSchluessel) { endeSchluessel = key; if (auf) endeZeigen(); }
-  if (auf !== endeAuf) { endeAuf = auf; $('ende').hidden = !auf; }
+  if (auf !== endeAuf) { endeAuf = auf; $('ende').hidden = !auf; if (auf) endeT = performance.now(); }
+  if (pauseAuf && !imSpiel()) pauseAuf = false;
+  if ($('pause').hidden === pauseAuf) $('pause').hidden = !pauseAuf;
+  const tippen = L.finger && !pauseAuf && imSpiel() && state !== 'count';   // beim Zählen liegt dort die Ansage
+  if ($('touch').hidden === tippen) $('touch').hidden = !tippen;
+  if (tippen) { const st = $('touchPause').style; st.left = L.pause.x + 'px'; st.top = L.pause.y + 'px'; }
   const weg = state !== 'menu' && !auf;
   themaKnopf.classList.toggle('away', weg); $('leiste').classList.toggle('away', weg);
 }
-$('btnNochmal').onclick = e => { e.currentTarget.blur(); rematch(); };
-$('btnZurLobby').onclick = e => { e.preventDefault(); toLobby(); };
-$('btnWeg').onclick = e => { e.preventDefault(); if (net) leaveOnline(''); else showMenu(); };
+tippKnopf($('btnNochmal'), () => { if (endeZuFrueh()) return; $('btnNochmal').blur(); rematch(); });
+tippKnopf($('btnZurLobby'), () => { if (!endeZuFrueh()) toLobby(); });
+tippKnopf($('btnWeg'), () => { if (endeZuFrueh()) return; if (net) leaveOnline(''); else showMenu(); });
 // Zurück zu allen Spielen: online erst dem Freund Bescheid geben
 $('zurueck').addEventListener('click', e => { if (net) { e.preventDefault(); goHome(); } });
 if (DEMO) $('menuMain').querySelector('p').insertAdjacentHTML('beforeend', ' <b>Demo:</b> Im Pool liegen zusätzlich C und E.');
@@ -1596,7 +2052,7 @@ let last = performance.now();
 function step(now, drawIt) {
   // Bildwiederholung und performance.now() können sich beim Tab-Wechsel überholen → dt nie negativ
   const dt = clamp((now - last) / 1000, 0, drawIt ? 0.05 : 0.25); last = Math.max(last, now);
-  if (state !== 'menu') update(dt);
+  if (state !== 'menu' && !pausiert()) update(dt);
   netTick(now);
   if (drawIt) draw();
 }
