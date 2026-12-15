@@ -110,6 +110,116 @@ test('Formklau: Ende als Sheet, Hell/Dunkel-Knopf im Spiel weg', () => {
   G(`showMenu(); syncUi()`);
   ok(G(`!themaKnopf.classList.contains('away') && !$('leiste').classList.contains('away')`), 'Leiste im Menü weg');
 });
+// ---- Finger ----
+const zeiger = (typ, id, x, y) => G(`cv.dispatchEvent(new PointerEvent('${typ}', { pointerId: ${id}, clientX: ${x}, clientY: ${y}, bubbles: true, cancelable: true, pointerType: 'touch' }))`);
+const ab = (id, [x, y]) => zeiger('pointerdown', id, x, y), zug = (id, [x, y]) => zeiger('pointermove', id, x, y), auf = (id, [x, y]) => zeiger('pointerup', id, x, y);
+// laufendes Spiel mit festem Pool (Quadrat, T, Linie, L); w × h = Fenstergröße
+const mitFinger = (modus, w, h, fn) => {
+  const alt = [frame.style.width, frame.style.height];
+  frame.style.width = w + 'px'; frame.style.height = h + 'px';
+  try {
+    G(`net = null; window.__aktiv = Finger.aktiv; Finger.aktiv = () => true; startMatch('${modus}'); menu.hidden = true; lageSync(); fest()`);
+    fn();
+  } finally {
+    G(`for (const id of [...finger.keys()]) fingerAuf(id, 0, 0, true); Finger.aktiv = __aktiv; net = null; showMenu(); fingerT = -Infinity; lageSync(); syncUi()`);
+    [frame.style.width, frame.style.height] = alt;
+    G(`resize()`);
+  }
+};
+const karteM = i => G(`[L.karten[${i}].x + L.karten[${i}].s / 2, L.karten[${i}].y + L.karten[${i}].s / 2]`);
+const mitteVon = q => G(`[L.${q}.x + L.${q}.w / 2, L.${q}.y + L.${q}.h / 2]`);
+// Fingerpunkt, bei dem die schwebende Form von Spieler i mit w × h Kästchen auf x, y liegt
+const ziel = (i, x, y, w, h) => G(`[L.feld[${i}].x + (${x} + ${w} / 2) * L.feld[${i}].c, L.feld[${i}].y + (${y} + ${h} / 2) * L.feld[${i}].c + (L.kopfueber === ${i} ? -1 : 1) * (HEBEN + ${h} * L.feld[${i}].c / 2)]`);
+const feldVon = i => G(`players[${i}].board.join('')`);
+test('Finger: Hilfen', () => {
+  G(`window.fest = () => { state = 'play'; stateT = 0; poolT = 1e9; pool.forEach((s, i) => { s.p = TETROS[[0, 4, 1, 2][i]].piece; s.t = 0; }); for (const p of players) { p.stealCd = 0; if (p.bot) p.bot.t = 1e9; } }`);
+});
+test('Finger: Lage passt auf alle Größen, nichts überlappt, Tippflächen mindestens 44, Drehen mindestens 60', () => {
+  for (const [w, h] of [[844, 390], [667, 375], [390, 844], [320, 568], [1024, 768], [768, 1024], [932, 430], [568, 320]])
+    for (const rand of [{ o: 0, r: 0, u: 0, l: 0 }, w > h ? { o: 0, r: 47, u: 21, l: 47 } : { o: 47, r: 0, u: 34, l: 0 }])
+      for (const [zwei, ich] of [[true, 0], [false, 0], [false, 1]]) {
+        if (w === 568 && rand.l) continue;   // so kleine Handys haben keine Kamera im Bild
+        const L = G(`lageFinger(${w}, ${h}, ${JSON.stringify(rand)}, ${zwei}, ${ich})`), wo = `${w}×${h} ${zwei ? 'zu zweit' : 'Platz ' + ich}`;
+        const q = [['pause', { ...L.pause, w: 44, h: 44 }], ['timer', { ...L.timer, h: 5 }]];
+        L.feld.forEach((f, i) => q.push(['feld' + i, { x: f.x, y: f.y, w: 4 * f.c, h: 4 * f.c }]));
+        L.karten.forEach((k, i) => q.push(['karte' + i, { x: k.x, y: k.y, w: k.s, h: k.s }]));
+        for (const k of ['kopf', 'klau', 'leer', 'hand', 'status']) L[k].forEach((r, i) => r && q.push([k + i, r]));
+        for (const [n, a] of q) {
+          ok(a.x >= rand.l - 0.1 && a.y >= rand.o - 0.1 && a.x + a.w <= w - rand.r + 0.1 && a.y + a.h <= h - rand.u + 0.1, wo + ': ' + n + ' außerhalb');
+          if (/klau|leer|karte/.test(n)) ok(a.w >= 44 && a.h >= 44, wo + ': ' + n + ' zu klein');
+          if (/hand/.test(n)) ok(a.w >= 60 && a.h >= 60, wo + ': ' + n + ' zu klein');
+          for (const [m, b] of q) if (n < m) ok(a.x >= b.x + b.w - 0.1 || b.x >= a.x + a.w - 0.1 || a.y >= b.y + b.h - 0.1 || b.y >= a.y + a.h - 0.1, wo + ': ' + n + ' über ' + m);
+        }
+        eq(L.hand.filter(Boolean).length, zwei ? 2 : 1, wo);
+        if (zwei) eq(L.feld[0].c, L.feld[1].c, wo + ' Felder gleich groß');
+      }
+});
+test('Finger: ziehen, mit zweitem Finger drehen, loslassen setzt', () => {
+  for (const [w, h] of [[844, 390], [390, 844]]) mitFinger('bot', w, h, () => {
+    const k = karteM(1), z = ziel(0, 0, 1, 2, 3);
+    ab(1, k); ok(G(`!!players[0].hand`), 'nimmt nicht sofort');
+    zug(1, z); ab(2, [w - 5, 5]); auf(2, [w - 5, 5]);
+    eq(G(`[players[0].hand.w, players[0].cx, players[0].cy]`), [2, 0, 1]);
+    auf(1, z);
+    eq(feldVon(0), '0000010011000100', 'landet nicht, wo die Form schwebt'); eq(G(`players[0].hand`), null);
+  });
+});
+test('Finger: antippen nimmt, Drehknopf dreht, Tipp aufs Feld setzt; daneben bleibt die Form in der Hand', () => mitFinger('bot', 844, 390, () => {
+  const tipp = p => { ab(1, p); auf(1, p); };
+  tipp(karteM(2)); eq(G(`[players[0].hand.w, players[0].filled]`), [4, 0]);
+  tipp(mitteVon('hand[0]')); eq(G(`players[0].hand.w`), 1);
+  tipp(G(`[L.feld[0].x + L.feld[0].c * 3.5, L.feld[0].y + L.feld[0].c * 2]`)); eq(feldVon(0), '0001000100010001');
+  G(`fest()`); const k = karteM(0); ab(1, k); zug(1, [k[0] + 40, k[1] + 40]); auf(1, [k[0] + 40, k[1] + 40]);
+  eq(G(`[players[0].filled, !!players[0].hand]`), [4, true], 'daneben losgelassen');
+  tipp(mitteVon('leer[0]')); eq(G(`players[0].filled`), 0, 'Feld leeren');
+  G(`players[1].hand = TETROS[0].piece`); tipp(mitteVon('klau[0]')); ok(G(`players[0].hand.stolen && !players[1].hand`), 'Klauen');
+}));
+test('Finger: Abbruch, Pause und Drehen des Geräts setzen nichts', () => mitFinger('bot', 844, 390, () => {
+  const z = ziel(0, 0, 0, 3, 2);
+  ab(1, karteM(1)); zug(1, z); zeiger('pointercancel', 1, ...z); eq(G(`[players[0].filled, !!players[0].hand, finger.size]`), [0, true, 0], 'Abbruch');
+  G(`players[0].hand = null; fest()`); ab(1, karteM(1)); zug(1, z); G(`pauseZeigen(); syncUi()`);
+  ok(!G(`$('pause').hidden`) && G(`pausiert() && $('touch').hidden`), 'Pause nicht da'); auf(1, z); eq(G(`players[0].filled`), 0, 'Pause');
+  G(`$('btnWeiter').click(); syncUi()`); ok(G(`$('pause').hidden && !pausiert() && !$('touch').hidden`), 'Weiter');
+  G(`players[0].hand = null; fest()`); ab(1, karteM(1)); zug(1, z); frame.style.width = '390px'; frame.style.height = '844px'; G(`lageSync()`); ok(G(`L.hoch`)); auf(1, z); eq(G(`[players[0].filled, !!players[0].hand]`), [0, true], 'Gerät gedreht');
+}));
+test('Finger zu zweit: Zugrichtung entscheidet, beide gleichzeitig, jeder dreht nur seine Form', () => {
+  for (const [w, h] of [[1024, 768], [390, 844]]) mitFinger('2p', w, h, () => {
+    const a = karteM(1), b = karteM(2), z0 = ziel(0, 0, 3, 4, 1), z1 = ziel(1, 1, 0, 2, 3);
+    ab(1, a); ab(2, b); ab(3, a);
+    eq(G(`players.map(p => !!p.hand)`), [false, false], 'nur aufgelegt gehört noch niemandem');
+    eq(G(`finger.get(3).art`), 'tot', 'Form ist für den ersten Finger reserviert'); auf(3, a);
+    zug(1, z1); zug(2, z0); eq(G(`players.map(p => p.hand.w)`), [4, 3]);
+    const d = mitteVon('hand[1]'); ab(3, d); auf(3, d); eq(G(`players.map(p => p.hand.w)`), [4, 2], 'Drehen');
+    auf(2, z0); eq(feldVon(0), '0000000000001111'); ok(G(`!!players[1].hand`), 'Spieler 2 zieht nicht weiter');
+    auf(1, z1); eq(feldVon(1), G(`players[1].filled`) === 4 ? '0010011000100000' : '', 'Spieler 2 setzt');
+    G(`fest()`); const c = karteM(0); ab(1, c); auf(1, c); eq(G(`players.map(p => !!p.hand)`), [false, false], 'Tipp im Pool nimmt zu zweit nichts');
+  });
+});
+test('Finger online: Gast schickt dieselben Nachrichten wie die Maus, auch bevor der Gastgeber antwortet', () => mitFinger('online', 844, 390, () => {
+  G(`window.__out = []; net = { role: 'client', code: 'ABCDE', connected: true, gotSnap: true, seq: 0, pending: [], ack: 0, ping: 0, conn: { send: m => __out.push(m), close() {} } }; lageSync(); fest()`);
+  ok(G(`L.hand[1] && !L.hand[0]`), 'eigener Platz ist rechts');
+  const z = ziel(1, 1, 1, 2, 3);
+  ab(1, karteM(1)); ok(!G(`players[1].hand`), 'Gast nimmt erst beim Gastgeber'); zug(1, z); ab(2, [5, 5]); auf(2, [5, 5]); auf(1, z);
+  const m = G(`__out.filter(m => m.t === 'a').map(m => m.a)`);
+  eq([m[0], m.some(x => x[0] === 'rot'), m[m.length - 2], m[m.length - 1]], [['gr', 1], true, ['to', 1, 2], ['pl']]);
+  ok(m.every(x => G(`JSON.stringify(sanitizeAction(${JSON.stringify(x)}))`) === JSON.stringify(x)), 'Gastgeber ließe etwas nicht durch');
+  // der Gastgeber rechnet daraus genau das gezeigte Ziel
+  G(`net = null; mode = 'online'; fest(); for (const a of ${JSON.stringify(m)}) applyAction(players[1], a)`);
+  eq(feldVon(1), '0000001001100010');
+}));
+test('Finger online: Klau-Punkt geht in der Lage der Maus übers Netz', () => mitFinger('bot', 390, 844, () => {
+  const p = G(`insNetz(1, cellCenter(players[1], 2, 1))`).map(Math.round);
+  eq(p, G(`[BX[1] + 2.5 * CELL, BOARD_Y + 1.5 * CELL]`));
+  eq(G(`ausNetz(1, insNetz(1, [50, 60]))`).map(Math.round), [50, 60]);
+}));
+test('Finger: nachgemachte Maus nach einer Berührung zählt nicht, Ende nimmt den ersten Tipp nicht an', () => mitFinger('bot', 844, 390, () => {
+  const k = karteM(0); ab(1, k); auf(1, k); const hand = G(`JSON.stringify(players[0].hand)`);
+  G(`cv.dispatchEvent(new MouseEvent('mousedown', { clientX: ${karteM(1)[0]}, clientY: ${karteM(1)[1]}, button: 0, bubbles: true }))`);
+  eq(G(`JSON.stringify(players[0].hand)`), hand); ok(G(`L.finger`), 'Lage springt');
+  G(`players[0].wins = WINS_NEEDED - 1; winRound(players[0]); stateT = 1; syncUi(); $('btnNochmal').click()`); eq(G(`state`), 'matchEnd', 'zu früh');
+  G(`endeT = -Infinity; $('btnNochmal').click()`); eq(G(`state`), 'count');
+}));
+test('Finger: danach gilt wieder die Lage der Maus', () => { ok(G(`L === LAGE_MAUS && scale === Math.min(innerWidth / W, innerHeight / H) && $('touch').hidden`)); });
 test('aufräumen', () => { G(`net = null; state = 'menu'`); speicherLeeren(); });
 test('Formklau: Menü liegt auf dem Grund mit den Farbflächen', () => {
   ok(G(`getComputedStyle(document.getElementById('menu')).backgroundImage.includes('radial-gradient')`), 'Menü ohne Farbflächen');
