@@ -1,0 +1,32 @@
+# Bei jedem Pull Request und jedem Stand auf main: die Formklau-Tests in Chrome ohne Fenster.
+# Formklau lädt Aussehen, Profil und Menü aus dem Rikoschett-Projekt, dort liegt auch der Testrahmen: beide Projekte
+# werden nebeneinander ausgecheckt, Rikoschett mit seinem main. Umgekehrt prüft Rikoschett seine Änderungen gegen
+# Formklaus main.
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: formklau
+      - uses: actions/checkout@v4
+        with:
+          repository: sertywin/rikoschett
+          path: rikoschett
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Formklau-Tests
+        run: node tests/alle.mjs formklau
+        working-directory: rikoschett
+        env:
+          EDGE: /usr/bin/google-chrome
