@@ -79,7 +79,7 @@
   #menuMain .a-kopf-fuss{max-width:60ch}
 
   /* ---------- Sheets über dem Spiel: Online und Ende (.a-sheet über .a-abdunkeln aus apfel.css) ---------- */
-  /* über dem Los (20), unter der Leiste oben (30): Zurück und Hell/Dunkel bleiben bedienbar */
+  /* über dem Los (20), unter der Leiste oben (30): Zurück bleibt bedienbar */
   #lobby,#ende,#pause{position:fixed;inset:0;z-index:25;display:flex;align-items:center;justify-content:center;box-sizing:border-box;overflow:auto;
     padding:max(68px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
   .card.a-sheet{width:min(400px,100%);max-height:100%;overflow:auto;margin:auto;padding:24px}
@@ -168,7 +168,7 @@
 <div class="a-touch" id="touch" hidden>
   <button type="button" class="a-touch-pause" id="touchPause" aria-label="Pause"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.4"/><rect x="14" y="5" width="4" height="14" rx="1.4"/></svg></button>
 </div>
-<!-- Leiste oben: Zurück zu allen Spielen (Ringknauf mit Haus); Hell/Dunkel hängt thema.js oben rechts an. Im laufenden Spiel weg -->
+<!-- Leiste oben: Zurück zu allen Spielen (Ringknauf mit Haus). Im laufenden Spiel weg -->
 <div class="a-leiste" id="leiste">
   <a class="a-zurueck" href="../rikoschett/spiele.html" id="zurueck" aria-label="Alle Spiele">Alle Spiele</a>
 </div>
@@ -343,10 +343,9 @@ function applyTheme(name) {
   for (const f of floats) f.c = re(f.c);
 }
 // Hell/Dunkel: thema.js wählt (gemeinsam für alle Spiele, sonst das System) und ruft beim Wechsel Thema.anwenden auf,
-// auch bei Wechseln aus anderen Tabs. Der runde Knopf oben rechts (Mond/Sonne aus apfel.js) liegt direkt in body.
+// auch bei Wechseln aus anderen Tabs. Umgestellt wird in den Einstellungen der Startseite, einen Knopf gibt es hier nicht.
 Thema.anwenden = applyTheme;
 applyTheme(Thema.aktuell());
-const themaKnopf = Thema.knopf();
 // Schriften auf der Zeichenfläche: SF auf Apple-Geräten, sonst Inter; Zahlen und Codes in SF Mono bzw. JetBrains Mono
 const UI = Apfel.SCHRIFT, MONO = 'ui-monospace, "SF Mono", "JetBrains Mono", monospace';
 // Die Zeichenfläche lädt Schriften nicht selbst an
@@ -1996,7 +1995,7 @@ tippKnopf($('btnPauseWeg'), () => { if (net) leaveOnline(''); else showMenu(); }
 document.addEventListener('visibilitychange', () => { if (document.hidden && L.finger && !net) pauseZeigen(); });
 // ---- Ende als Sheet, Leiste oben ----
 // Das Ende steht in einem Sheet über der letzten Runde, sobald man weiterspielen kann (Leertaste, Enter oder „Noch mal“).
-// Zurück und Hell/Dunkel liegen über allem und sind nur weg, solange gespielt wird.
+// Zurück liegt über allem und ist nur weg, solange gespielt wird.
 let endeAuf = false, endeSchluessel = '', endeT = 0;
 // Wer am Rundenende noch tippt, soll nicht aus Versehen „Noch mal“ treffen
 const endeZuFrueh = () => Finger.aktiv() && performance.now() - endeT < 700;
@@ -2026,7 +2025,7 @@ function syncUi() {
   if ($('touch').hidden === tippen) $('touch').hidden = !tippen;
   if (tippen) { const st = $('touchPause').style; st.left = L.pause.x + 'px'; st.top = L.pause.y + 'px'; }
   const weg = state !== 'menu' && !auf;
-  themaKnopf.classList.toggle('away', weg); $('leiste').classList.toggle('away', weg);
+  $('leiste').classList.toggle('away', weg);
 }
 tippKnopf($('btnNochmal'), () => { if (endeZuFrueh()) return; $('btnNochmal').blur(); rematch(); });
 tippKnopf($('btnZurLobby'), () => { if (!endeZuFrueh()) toLobby(); });

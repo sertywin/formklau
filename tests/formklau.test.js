@@ -98,7 +98,7 @@ test('Formklau: Apple-Look (Apfel), nichts mehr vom Rummel', () => {
   ok(G(`!!document.querySelector('.a-los #planLos') && !!document.querySelector('#lobby.a-abdunkeln > .a-sheet') && !!document.querySelector('#ende.a-abdunkeln > .a-sheet')`), 'Los-Leiste oder Sheets fehlen');
   eq(G(`UI`), G(`Apfel.SCHRIFT`), 'Schrift auf der Zeichenfläche');
 });
-test('Formklau: Ende als Sheet, Hell/Dunkel-Knopf im Spiel weg', () => {
+test('Formklau: Ende als Sheet, Leiste im Spiel weg, kein Hell/Dunkel-Knopf', () => {
   speicherLeeren();
   G(`startMatch('2p'); menu.hidden = true; players[0].wins = WINS_NEEDED - 1; winRound(players[0]); stateT = 1; syncUi()`);
   ok(!G(`$('ende').hidden`), 'Sheet nicht da');
@@ -106,9 +106,10 @@ test('Formklau: Ende als Sheet, Hell/Dunkel-Knopf im Spiel weg', () => {
   ok(G(`$('btnZurLobby').hidden`), 'Zur Lobby ohne Online');
   G(`state = 'play'; syncUi()`);
   ok(G(`$('ende').hidden`), 'Sheet bleibt im Spiel');
-  ok(G(`themaKnopf.classList.contains('away') && $('leiste').classList.contains('away')`), 'Leiste im Spiel nicht weg');
+  ok(G(`$('leiste').classList.contains('away')`), 'Leiste im Spiel nicht weg');
   G(`showMenu(); syncUi()`);
-  ok(G(`!themaKnopf.classList.contains('away') && !$('leiste').classList.contains('away')`), 'Leiste im Menü weg');
+  ok(G(`!$('leiste').classList.contains('away')`), 'Leiste im Menü weg');
+  eq(G(`document.querySelectorAll('.theme-toggle').length`), 0, 'Hell/Dunkel-Knopf noch da');
 });
 // ---- Finger ----
 const zeiger = (typ, id, x, y) => G(`cv.dispatchEvent(new PointerEvent('${typ}', { pointerId: ${id}, clientX: ${x}, clientY: ${y}, bubbles: true, cancelable: true, pointerType: 'touch' }))`);
