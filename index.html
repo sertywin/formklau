@@ -675,8 +675,12 @@ function setFarbe(pl, k) {
   const q = k && PF_TOENE[themeName][k] || COLORS[pl.i];
   pl.farbe = k && PF_TOENE[themeName][k] ? k : null; pl.color = q.c; pl.ink = q.ink; pl.rgb = q.rgb;
 }
+// zu zweit an einem Gerät und im Startmenü läuft ein Spielabend: dessen zwei Leute, sonst null
+const abendPlaetze = () => PF && PF.geraetPlaetze && zuZweit() ? PF.geraetPlaetze() : null;
 // lokal (nur Demo): Platz 1 trägt das eigene Profil, der andere bekommt eine freie Farbe
 function profilLokal() {
+  const zwei = abendPlaetze();
+  if (zwei && players.length === 2) { players.forEach((pl, i) => { pl.name = zwei[i].name; setFarbe(pl, zwei[i].farbe); }); return; }
   const p = PF && !net ? PF.laden() : null;
   if (!p || players.length !== 2) return;
   const f = PF.verteilen([p.farbe, null], FARB_REIHE);
@@ -693,8 +697,9 @@ function profilOnline() {
   netSend({ t: 'pf', l: net.pf.map(x => [x.name, x.farbe]) });
   setOnlineNames();
 }
-// Gastgeber, Match entschieden: an die Abend-Wertung der Lobby (nur mit Sitz aus der Lobby)
+// Match entschieden: zu zweit an einem Gerät an den Spielabend dort, als Gastgeber an die Abend-Wertung der Lobby (nur mit Sitz aus der Lobby)
 function profilErgebnis(pl) {
+  if (abendPlaetze()) { PF.geraetErgebnis('formklau', [pl.i]); return; }
   if (!PF || !net || net.role !== 'host' || !net.pf || !PF.ausLobby(net.code)) return;
   const z = net.pf[pl.i];
   PF.ergebnis(net.code, { spiel: 'formklau', sieger: z && z.id ? [z.id] : [], text: z && z.name ? z.name : 'Spieler ' + (pl.i + 1) });
