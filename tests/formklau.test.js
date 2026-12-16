@@ -221,6 +221,16 @@ test('Finger: nachgemachte Maus nach einer Berührung zählt nicht, Ende nimmt d
   G(`endeT = -Infinity; $('btnNochmal').click()`); eq(G(`state`), 'count');
 }));
 test('Finger: danach gilt wieder die Lage der Maus', () => { ok(G(`L === LAGE_MAUS && scale === Math.min(innerWidth / W, innerHeight / H) && $('touch').hidden`)); });
+test('Spielabend an einem Gerät: Namen, Farben und Sieger zu zweit; gegen den Bot zählt nicht', () => {
+  G(`net = null; Profil.geraetEnde(); Profil.geraetLeute([{ name: 'Anna', farbe: 'lila' }, { name: 'Max', farbe: 'gelb' }])`);
+  try {
+    G(`startMatch('2p')`); eq(G(`players.map(p => p.name + ' ' + p.farbe)`), ['Anna lila', 'Max gelb']);
+    G(`winRound(players[1])`); eq(G(`Profil.geraetLaden().liste.length`), 0, 'eine Runde ist noch kein Sieg');
+    G(`players[1].wins = WINS_NEEDED - 1; winRound(players[1])`);
+    eq(G(`Profil.geraetStand(Profil.geraetLaden()).map(x => x.name + ' ' + x.punkte)`), ['Max 1', 'Anna 0']);
+    G(`startMatch('bot'); players[0].wins = WINS_NEEDED - 1; winRound(players[0])`); eq(G(`Profil.geraetLaden().liste.length`), 1);
+  } finally { G(`Profil.geraetEnde(); state = 'menu'`); }
+});
 test('aufräumen', () => { G(`net = null; state = 'menu'`); speicherLeeren(); });
 test('Formklau: Menü liegt auf dem Grund mit den Farbflächen', () => {
   ok(G(`getComputedStyle(document.getElementById('menu')).backgroundImage.includes('radial-gradient')`), 'Menü ohne Farbflächen');
