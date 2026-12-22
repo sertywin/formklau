@@ -231,6 +231,21 @@ test('Spielabend an einem Gerät: Namen, Farben und Sieger zu zweit; gegen den B
     G(`startMatch('bot'); players[0].wins = WINS_NEEDED - 1; winRound(players[0])`); eq(G(`Profil.geraetLaden().liste.length`), 1);
   } finally { G(`Profil.geraetEnde(); state = 'menu'`); }
 });
+test('Maus: „Feld leeren“ beim Gegner leert nicht das eigene Feld', () => {
+  try { G(`net = null; startMatch('bot'); state = 'play'; players.forEach(p => { p.board[0] = 1; p.filled = 1; })`);
+    const klick = s => G(`(() => { const [x, y] = resetPos(${s}), h = hitTest(x + 5, y + 5); return [h.kind, hitPlayer(h) && hitPlayer(h).i]; })()`);
+    eq(klick(1), ['reset', null]); eq(klick(0), ['reset', 0]);
+    G(`startMatch('2p'); state = 'play'; mouseSide = 0`); eq(klick(1), ['reset', 1]); } finally { G(`state = 'menu'`); }
+});
+test('Maus: Rechtsklick beim Ziehen bricht das Ziehen nicht ab', () => {
+  try { G(`startMatch('bot'); drag = { pl: players[0], x: 0, y: 0 }; dispatchEvent(new MouseEvent('mouseup', { button: 2 }))`); ok(G(`!!drag`)); G(`dispatchEvent(new MouseEvent('mouseup', { button: 0 }))`); ok(G(`!drag`)); } finally { G(`drag = null; state = 'menu'`); }
+});
+test('Pool: eine zurückgelegte geklaute Form ist nicht mehr „geklaut“', () => {
+  try { G(`startMatch('2p'); state = 'play'; const f = 0; players[0].hand = { ...pool.find(s => s.p).p, stolen: true }; window.__i = pool.findIndex(s => s.p); grab(players[0], __i)`); eq(G(`pool[__i].p.stolen`), false); } finally { G(`state = 'menu'`); }
+});
+test('Gastgeber im Hintergrund: eine Sekunde Pause ist auch im Spiel eine Sekunde', () => {
+  try { G(`startMatch('2p'); state = 'play'; pool.forEach(s => { s.t = 0; }); players[0].stealCd = 3; last = 1000; step(2000, false)`); ok(Math.abs(G(`players[0].stealCd`) - 2) < 0.01, G(`players[0].stealCd`)); } finally { G(`state = 'menu'; last = performance.now()`); }
+});
 test('aufräumen', () => { G(`net = null; state = 'menu'`); speicherLeeren(); });
 test('Formklau: Menü liegt auf dem Grund mit den Farbflächen', () => {
   ok(G(`getComputedStyle(document.getElementById('menu')).backgroundImage.includes('radial-gradient')`), 'Menü ohne Farbflächen');
