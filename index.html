@@ -111,7 +111,8 @@
   .fk-stand .fig{display:grid;place-items:center;flex:none;width:24px}
   .fk-stand .dot{width:12px;height:12px;border-radius:50%;background:var(--pc)}
   .fk-stand .sieger{font-weight:600}
-  .fk-stand .a-wert{display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+  .fk-stand .a-zeile > span:nth-child(2){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .fk-stand .a-wert{flex:none;white-space:nowrap;display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
   .fk-stand .a-wert .a-symbol{color:var(--a-orange)}
   .wege{margin:12px 0 0}
   .wege .a-zeile{min-height:48px;color:var(--a-blau)}
@@ -448,9 +449,10 @@ const UI_NEU = document.documentElement.classList.contains('ui-neu');
   const waehlen = k => { wer = k; try { localStorage.setItem('formklau-wer', k); } catch (e) {} zeigen(); };
   menuMain.addEventListener('click', e => {
     const st = e.target.closest('[data-stufe]');
-    if (st) { botLevel = st.dataset.stufe; waehlen('bot'); return; }
     const t = e.target.closest('[data-wer]');
-    if (t) waehlen(t.dataset.wer);
+    if (st) { botLevel = st.dataset.stufe; waehlen('bot'); } else if (t) waehlen(t.dataset.wer);
+    // nach einem Mausklick (nicht nach einer Taste) den Fokus lösen, sonst wählt die Leertaste die Kachel statt zu starten
+    if ((st || t) && e.detail > 0 && document.activeElement) document.activeElement.blur();
   });
   menuMain.addEventListener('keydown', e => {
     const t = e.target.matches('[data-wer]') && e.target;   // Kachel per Tastatur wählen (die Stufen sind echte Knöpfe)
@@ -762,6 +764,7 @@ function rotate(pl, dir, silent) {
 function grab(pl, i) {
   const s = pool[i], held = pl.hand;
   if (!s) return;
+  if (held) held.stolen = false;   // im Pool gehört sie niemandem mehr
   if (s.p) {
     pl.hand = s.p; s.p = held; s.dead = 0;
     if (!held) s.t = REFILL; else s.pop = 1;
@@ -1020,9 +1023,9 @@ function hitTest(x, y) {
   }
   return { kind: 'none' };
 }
-// Für wen gilt dieser Treffer? Feld und Klau-Knopf gehören ihrer Seite, der Pool dem Maus-Besitzer.
+// Für wen gilt dieser Treffer? Feld, Klau-Knopf und „Feld leeren“ gehören ihrer Seite, der Pool dem Maus-Besitzer.
 function hitPlayer(h) {
-  const pl = h.kind === 'board' || h.kind === 'steal' ? players[h.side] : mouseOwner();
+  const pl = h.side !== undefined ? players[h.side] : mouseOwner();
   return canControl(pl) ? pl : null;
 }
 function aimAt(pl, h) {
@@ -1073,7 +1076,7 @@ cv.addEventListener('mousedown', e => {
   else if (h.kind === 'board') { lastAim = ''; aimAt(pl, h); doAction(pl, ['pl']); }
 });
 addEventListener('mouseup', e => {
-  if (!drag || e.button !== 0) { drag = null; return; }
+  if (!drag || e.button !== 0) return;   // Rechtsklick beim Ziehen dreht nur, die Form bleibt am Zeiger
   const d = drag; drag = null;
   const [x, y] = canvasPos(e), h = hitTest(x, y);
   // Gezogen und über dem eigenen Feld losgelassen → setzen
@@ -1758,6 +1761,7 @@ function teardown() {
   try { n.peer && n.peer.destroy(); } catch (e) {}
 }
 function leaveOnline(msg) {
+  profilAbbruch();   // mitten im Match: in der Abend-Wertung steht „–“
   if (net && net.conn && net.connected) { try { net.conn.send({ t: 'bye' }); } catch (e) {} }
   teardown();
   players = []; pool = []; arenaIdx = -1;
@@ -1768,7 +1772,10 @@ function netSend(m) {
   if (net && net.conn && net.connected) { try { net.conn.send(m); } catch (e) {} }
 }
 function genCode() { let s = ''; for (let i = 0; i < 5; i++) s += CODE_CHARS[Math.random() * CODE_CHARS.length | 0]; return s; }
+// Reißt die Leitung hart ab (Gerät aus, Netz weg), meldet PeerJS nichts, nur der Browser: dann schließen, das löst „close“ aus
+const abrissMelden = c => { const p = c.peerConnection; if (p) p.addEventListener('connectionstatechange', () => { if (p.connectionState === 'failed') c.close(); }); };
 function wireConn(c) {
+  abrissMelden(c);
   c.on('data', onNetData);
   c.on('close', () => { if (net && net.conn === c && !net.toLobby) leaveOnline('Die Verbindung zu deinem Freund wurde getrennt.'); });
   c.on('error', () => { if (net && net.conn === c && !net.toLobby) leaveOnline('Verbindungsfehler – Spiel beendet.'); });
@@ -1793,18 +1800,23 @@ function hostGame(fixed) {
     setStatus('Warte auf deinen Freund…');
   });
   peer.on('connection', c => {
-    if (net !== me || me.conn) { c.on('open', () => c.close()); return; }
-    me.conn = c;
+    // belegt ist der Platz erst mit offener Leitung: ein gescheiterter Versuch darf den nächsten nicht aussperren
     c.on('open', () => {
-      if (net !== me) return;
-      me.connected = true; wireConn(c);
+      if (net !== me || me.conn) { c.close(); return; }
+      me.conn = c; me.connected = true; wireConn(c);
       enterOnlineGame(); netEvents = [];
       startMatch('online');
     });
   });
+  // Vermittlung weg (Handy kurz in einer anderen App): neu anmelden, sonst findet der Freund den Code nicht mehr
+  peer.on('disconnected', () => setTimeout(() => { try { if (net === me && !peer.destroyed && peer.disconnected) peer.reconnect(); } catch (e) {} }, 1500));
   peer.on('error', e => {
     if (net !== me) return;
-    if (e.type === 'unavailable-id') { hostGame(); return; }
+    if (e.type === 'unavailable-id') {
+      // aus der Lobby wartet der Freund auf genau diesen Code: nicht still wechseln, sondern melden
+      if (fixed) { teardown(); $('lobbyMain').hidden = false; $('lobbyWait').hidden = true; setStatus('Das Spiel ' + code + ' ist schon offen, vermutlich in einem anderen Tab. Geht zurück in die Lobby und startet neu.'); return; }
+      hostGame(); return;
+    }
     if (me.connected) return;
     setStatus('Fehler beim Erstellen (' + e.type + '). Bitte nochmal versuchen.');
     teardown(); $('lobbyMain').hidden = false; $('lobbyWait').hidden = true;
@@ -2055,8 +2067,9 @@ if (DEMO) $('menuMain').querySelector('p').insertAdjacentHTML('beforeend', ' <b>
 let last = performance.now();
 function step(now, drawIt) {
   // Bildwiederholung und performance.now() können sich beim Tab-Wechsel überholen → dt nie negativ
-  const dt = clamp((now - last) / 1000, 0, drawIt ? 0.05 : 0.25); last = Math.max(last, now);
-  if (state !== 'menu' && !pausiert()) update(dt);
+  // Im Hintergrund weckt der Browser nur einmal pro Sekunde: die Zeit dazwischen in kleinen Schritten nachrechnen
+  let dt = clamp((now - last) / 1000, 0, drawIt ? 0.05 : 2); last = Math.max(last, now);
+  for (; ; dt -= 0.05) { if (state !== 'menu' && !pausiert()) update(Math.min(dt, 0.05)); if (dt <= 0.05) break; }
   netTick(now);
   if (drawIt) draw();
 }
