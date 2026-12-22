@@ -302,6 +302,15 @@ test('Stempel: ruhendes Spiel zeichnet nichts neu, ein gesetztes Kästchen nur, 
     ok(!G(`__neu.includes('grund')`), 'Grund neu gezeichnet'); ok(G(`__neu.includes('feld0') && __neu.includes('kopf0') && !__neu.includes('feld1')`), G(`__neu.join()`));
   } finally { G(`stempel = __st; Apfel.guete.fest = false`); }
 }));
+test('Stempel: gröber zeichnen mitten im Spiel lässt nie ein Feld fehlen; neue Profilfarbe gilt sofort im Kopf', () => bewegt('bot', () => {
+  const da = `['feld0', 'feld1', 'kopf0', 'karte0'].filter(n => STEMPEL.has(n) && !STEMPEL.get(n).da)`;
+  try {
+    G(`Object.defineProperty(window, 'devicePixelRatio', { value: 2, configurable: true }); resize(); menueBis = -1e9; stempelZeit = 99; draw()`); eq(G(da), [], 'nach neuer Größe fehlt etwas');
+    G(`bilder(100); Apfel.guete.stufe = 2; neueAufloesung()`); eq(G(`dpr`), 1); eq(G(da), [], 'umgerechnete Stempel leer'); ok(G(`STEMPEL.get('feld0').cv.width > 50 && STEMPEL.get('feld0').key === null`));
+    G(`bilder(300)`); ok(G(`STEMPEL.get('feld0').key !== null`), 'wird nicht nachgezeichnet');
+    const k = G(`STEMPEL.get('kopf0').key`); G(`players[0].farbe = 'blau'; bilder(16)`); ok(G(`STEMPEL.get('kopf0').key`) !== k, 'Kopf behält das alte Bild');
+  } finally { G(`Apfel.guete.stufe = 0; delete window.devicePixelRatio; resize()`); }
+}));
 test('aufräumen', () => { G(`net = null; state = 'menu'`); speicherLeeren(); });
 test('Formklau: Menü liegt auf dem Grund mit den Farbflächen', () => {
   ok(G(`getComputedStyle(document.getElementById('menu')).backgroundImage.includes('radial-gradient')`), 'Menü ohne Farbflächen');

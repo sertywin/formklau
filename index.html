@@ -286,13 +286,13 @@ const cv = document.getElementById('c');
 let ctx = cv.getContext('2d', { alpha: false });   // zeigt beim Füllen eines Stempels kurz auf dessen Fläche
 // vorgezeichnete Teile (stempel() unten): gelten für eine Größe und ein Thema, danach neu
 const STEMPEL = new Map();
-let stempelOffen = false, stempelZeit = 0;
+let stempelOffen = false, stempelZeit = 0, menueBis = -1e9;   // menueBis: so lange war zuletzt das Menü zu sehen
 let scale = 1, dpr = 1;
 // VX/VY: Versatz des 16:9-Spielfelds im Fenster (CSS-Pixel). Die Fläche daneben ist Teil des Blatts, keine schwarzen Ränder.
 let VX = 0, VY = 0;
+const pixel = () => Math.min(window.devicePixelRatio || 1, [9, 1.5, 1][Apfel.guete.stufe]);   // kommt das Gerät nicht nach (Apfel.guete), mit weniger Pixeln
 function resize() {
-  // kommt das Gerät nicht nach (Apfel.guete), mit weniger Pixeln
-  dpr = Math.min(window.devicePixelRatio || 1, [9, 1.5, 1][Apfel.guete.stufe]);
+  dpr = pixel();
   L = fingerLage ? lageFinger(innerWidth, innerHeight, raender(), zuZweit(), Math.max(0, myIdx())) : LAGE_MAUS;
   // Mit dem Finger liegt alles gleich in Bildschirmpixeln, sonst im gestreckten 16:9-Feld
   scale = L.finger ? 1 : Math.min(innerWidth / W, innerHeight / H);
@@ -301,6 +301,18 @@ function resize() {
   cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr);
   STEMPEL.clear();
   ctx.fillStyle = BG; ctx.fillRect(0, 0, cv.width, cv.height);
+}
+// Andere Auflösung mitten im Spiel: die alten Stempel bleiben umgerechnet stehen und werden nach und nach scharf nachgezeichnet
+function neueAufloesung() {
+  const f = pixel() / dpr, alte = [...STEMPEL];
+  if (f === 1) return;
+  resize();
+  for (const [name, s] of alte) {
+    if (!s.da) continue;
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(s.cv.width * f)); c.height = Math.max(1, Math.round(s.cv.height * f));
+    const g = c.getContext('2d'); g.drawImage(s.cv, 0, 0, c.width, c.height);
+    STEMPEL.set(name, { cv: c, c: g, key: null, da: true, x: Math.round(s.x * f), y: Math.round(s.y * f) });
+  }
 }
 // Das ganze Fenster in Spielkoordinaten (für Hintergrund und Schleier bis an den Rand)
 const view = () => ({ x: -VX / scale, y: -VY / scale, w: cv.width / dpr / scale, h: cv.height / dpr / scale });
@@ -1507,8 +1519,9 @@ function basis() { ctx.setTransform(scale * dpr, 0, 0, scale * dpr, VX * dpr, VY
 function stempel(name, key, x, y, w, h, fn) {
   let s = STEMPEL.get(name);
   if (!s) { const c = document.createElement('canvas'); s = { cv: c, c: c.getContext('2d'), key: null, x: 0, y: 0 }; STEMPEL.set(name, s); }
-  // mehr als 12 ms neue Stempel in einem Bild (Spielstart auf dem Handy): der Rest folgt im nächsten
-  if (s.key === key || stempelZeit > 12) return s;
+  // mehr als 12 ms neue Stempel in einem Bild: der Rest folgt im nächsten, bis dahin bleibt der alte Inhalt. Einer ohne Inhalt
+  // wartet nur beim Spielstart, solange das Menü noch darüber ausblendet, sonst fehlte mitten im Spiel ein Feld
+  if (s.key === key || stempelZeit > 12 && (s.da || performance.now() - menueBis < 400)) return s;
   const t0 = performance.now();
   const k = scale * dpr;
   s.x = Math.floor(VX * dpr + x * k); s.y = Math.floor(VY * dpr + y * k);
@@ -1518,7 +1531,7 @@ function stempel(name, key, x, y, w, h, fn) {
   s.c.setTransform(k, 0, 0, k, VX * dpr - s.x, VY * dpr - s.y); s.c.globalAlpha = 1;
   const alt = ctx; ctx = s.c; stempelOffen = false;
   try { fn(); } finally { ctx = alt; }
-  s.key = stempelOffen ? null : key;   // eine Figur lädt noch: nächstes Mal neu
+  s.da = true; s.key = stempelOffen ? null : key;   // eine Figur lädt noch: nächstes Mal neu
   stempelZeit += performance.now() - t0;
   return s;
 }
@@ -1615,7 +1628,7 @@ function drawGrund() {
 // Oben je Spieler: Figur, Name und gewonnene Runden, darunter der Fortschritt wie eine iOS-Fortschrittsleiste
 function drawKopf(pl) {
   const q = L.finger ? L.kopf[pl.i] : { x: BX[pl.i], y: 58, w: BOARD, h: 88 }, r = L.finger ? 0 : SCHATTENRAND;
-  druck(stempel('kopf' + pl.i, `${pl.name}|${pl.color}|${pl.wins}|${L.finger ? '' : pl.filled + '|' + pl.open}`, q.x - r, q.y - r, q.w + 2 * r, q.h + 2 * r, () => L.finger ? kopfFinger(pl) : kopfMaus(pl)));
+  druck(stempel('kopf' + pl.i, `${pl.name}|${pl.color}|${pl.farbe}|${pl.wins}|${L.finger ? '' : pl.filled + '|' + pl.open}`, q.x - r, q.y - r, q.w + 2 * r, q.h + 2 * r, () => L.finger ? kopfFinger(pl) : kopfMaus(pl)));
   const f = O.pl[pl.i].fort;
   if (!L.finger) fuellung(BX[pl.i], 113, BOARD, 6, f, pl.color, pl.i === 1);
   else if (f > 0.002) rahmen(q, pl.i, (w, h) => fuellung(0, h - 8, w, 5, f, pl.color));
@@ -2432,11 +2445,11 @@ function step(now, drawIt) {
   if (!drawIt) return;
   bildDt = clamp((now - vorBild) / 1000, 0, 0.05); vorBild = now;
   // Das Menü deckt die Spielfläche ganz zu: dort muss niemand zeichnen
-  if (state === 'menu') lageSync(true); else draw();
+  if (state === 'menu') { menueBis = performance.now(); lageSync(true); } else draw();
 }
 function frame(now) {
   requestAnimationFrame(frame);
-  if (state !== 'menu' && Apfel.guete.melde(now - vorBild) !== stufe) { stufe = Apfel.guete.stufe; resize(); }
+  if (state !== 'menu' && Apfel.guete.melde(now - vorBild) !== stufe) { stufe = Apfel.guete.stufe; neueAufloesung(); }
   step(now, true); syncUi();
 }
 menuAuftritt();
