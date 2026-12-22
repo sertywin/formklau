@@ -246,6 +246,62 @@ test('Pool: eine zurückgelegte geklaute Form ist nicht mehr „geklaut“', () 
 test('Gastgeber im Hintergrund: eine Sekunde Pause ist auch im Spiel eine Sekunde', () => {
   try { G(`startMatch('2p'); state = 'play'; pool.forEach(s => { s.t = 0; }); players[0].stealCd = 3; last = 1000; step(2000, false)`); ok(Math.abs(G(`players[0].stealCd`) - 2) < 0.01, G(`players[0].stealCd`)); } finally { G(`state = 'menu'; last = performance.now()`); }
 });
+// ---- Bewegung: die Darstellung (O) holt nach, Regeln und Lage gelten sofort ----
+// fester Pool, Bild für Bild gezeichnet (ms Millisekunden lang, 120 Bilder/s)
+const bewegt = (modus, fn) => {
+  try {
+    G(`net = null; window.__mm = window.__mm || ruhig; startMatch('${modus}'); menu.hidden = true; lageSync(); state = 'play'; stateT = 0; poolT = 1e9; pool.forEach((s, i) => { s.p = TETROS[[0, 4, 1, 2][i]].piece; s.t = 0; }); players.forEach(p => { p.stealCd = 0; if (p.bot) p.bot.t = 1e9; });
+      window.bilder = ms => { for (let t = 0; t < ms; t += 1000 / 120) { update(1 / 120); bildDt = 1 / 120; draw(); } }; O = optikNeu(); bilder(20)`);
+    fn();
+  } finally { G(`net = null; showMenu(); syncUi()`); }
+};
+const mitte = i => G(`(() => { const p = players[${i}], q = p.hand || EINS, F = L.feld[${i}]; return [F.x + (p.cx + q.w / 2) * F.c, F.y + (p.cy + q.h / 2) * F.c]; })()`);
+const gezeigt = i => G(`[O.pl[${i}].x, O.pl[${i}].y]`), weg = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+test('Bewegung: Nehmen, Bewegen und Drehen gelten sofort, die gezeigte Form kommt nach und liegt dann genau dort', () => bewegt('2p', () => {
+  G(`applyAction(players[0], ['gr', 1])`);
+  ok(G(`!!players[0].hand`), 'nimmt nicht sofort'); eq(gezeigt(0), G(`[platz(1).x, platz(1).y]`), 'startet nicht auf ihrem Platz im Pool');
+  G(`applyAction(players[0], ['to', 0, 3]); applyAction(players[0], ['rot', 1])`);
+  eq(G(`[players[0].cx, players[0].cy, players[0].hand.w]`), [0, 1, 2]);
+  G(`bilder(16)`); ok(weg(gezeigt(0), mitte(0)) > 40, 'springt'); ok(G(`Math.abs(O.pl[0].w) > 0.5`), 'dreht sich nicht sichtbar');
+  G(`bilder(600)`); ok(weg(gezeigt(0), mitte(0)) < 0.5, 'kommt nicht an'); ok(G(`Math.abs(O.pl[0].w) < 0.01 && O.pl[0].fest < 0.01`), 'steht noch schief');
+}));
+test('Bewegung: geklaute Form fliegt vom Feld des Gegners, geleertes Feld rieselt, Mischen wirbelt', () => bewegt('2p', () => {
+  G(`players[1].hand = TETROS[2].piece; bilder(300); steal(players[0]); bilder(16)`);
+  ok(G(`!!players[0].hand && !!O.pl[0].bogen && O.pl[0].x > W / 2`), 'startet nicht beim Gegner'); G(`bilder(700)`); ok(G(`!O.pl[0].bogen`)); ok(weg(gezeigt(0), mitte(0)) < 0.5);
+  G(`players[1].board[0] = players[1].board[5] = 1; players[1].filled = 2; bilder(16); resetBoard(players[1])`); eq(feldVon(1), '0'.repeat(16), 'Feld nicht sofort leer');
+  G(`bilder(16)`); eq(G(`O.krumen.length`), 2); G(`bilder(1200)`); eq(G(`O.krumen.length`), 0, 'Reste bleiben liegen');
+  G(`poolT = 0.012; bilder(24)`); eq(G(`O.slot.map(q => q.art)`), Array(4).fill('wirbel')); G(`bilder(1200)`); ok(G(`O.slot.every(q => q.t >= 1)`));
+}));
+test('Bewegung: der Finger hält die Form genau dort, wo sie landet', () => mitFinger('bot', 844, 390, () => {
+  const z = ziel(0, 0, 0, 3, 2); G(`draw()`); ab(1, karteM(1)); G(`bildDt = 0.008; draw()`); zug(1, z); G(`for (let i = 0; i < 90; i++) draw()`);
+  ok(weg(gezeigt(0), mitte(0)) < 1, 'Form schwebt neben ihrem Ziel'); auf(1, z); eq(feldVon(0), '1110010000000000');
+}));
+test('Bewegung online: der Gegner gleitet beim Gast zwischen den Schnappschüssen, die eigene Form gilt sofort', () => bewegt('online', () => {
+  G(`net = { role: 'client', code: 'ABCDE', connected: true, gotSnap: true, seq: 0, pending: [], ping: 0, conn: { send() {}, close() {} } }; lageSync();
+    window.snap = (cx, hand, pool0) => ({ t: 's', st: 'play', T: 0, pt: 3, rd: round, ar: 0, wn: -1, ack: 0, P: [['0'.repeat(16), 0, 16, cx, 0, hand, 0, 0], ['0'.repeat(16), 0, 16, 0, 0, ser(TETROS[0].piece), 0, 0]],
+      Q: [[pool0, 0], ...[4, 1, 2].map(i => [ser(TETROS[i].piece), 0])], E: [] });
+    const f = ser(TETROS[1].piece.w === 4 ? TETROS[0].piece : TETROS[1].piece); applySnap(snap(0, 0, f)); bilder(300); window.vorher = pool[1].p; applySnap(snap(0, f, 0))`);
+  eq(gezeigt(0), G(`[platz(0).x, platz(0).y]`), 'Form des Gegners kommt nicht aus dem Pool'); ok(G(`pool[1].p === vorher`), 'unveränderte Form wird jedes Mal neu gebaut');
+  G(`bilder(600); applySnap(snap(2, ser(TETROS[0].piece), 0))`); const wege = [];
+  for (let i = 0, a = gezeigt(0); i < 24; i++) { G(`bilder(8)`); const b = gezeigt(0); wege.push(weg(a, b)); a = b; }
+  ok(Math.max(...wege) < 60 && wege.filter(w => w > 1).length > 6, 'springt: ' + wege.map(w => w.toFixed(0)));
+  G(`doAction(players[1], ['mv', 1, 0])`); eq(G(`players[1].cx`), 1, 'eigenes Bewegen wartet');
+}));
+test('Bewegung reduzieren: alles steht sofort im Endzustand', () => bewegt('2p', () => {
+  const alt = G(`window.__r = [ruhigQuery.matches, Apfel.ruhig]; Object.defineProperty(ruhigQuery, 'matches', { value: true, configurable: true }); Apfel.ruhig = () => true; 1`);
+  try {
+    G(`applyAction(players[0], ['gr', 1]); applyAction(players[0], ['rot', 1]); players[1].board[3] = 1; bilder(8); resetBoard(players[1]); poolT = 0.001; bilder(16)`);
+    ok(weg(gezeigt(0), mitte(0)) < 0.01); eq(G(`[O.pl[0].w, O.pl[0].neig, O.pl[0].fest, O.krumen.length]`), [0, 0, 0, 0]); ok(G(`O.slot.every(q => q.t >= 1)`), 'Pool wirbelt');
+  } finally { G(`delete ruhigQuery.matches; Apfel.ruhig = __r[1]`); }
+}));
+test('Stempel: ruhendes Spiel zeichnet nichts neu, ein gesetztes Kästchen nur, was sich ändert', () => bewegt('bot', () => {
+  G(`Apfel.guete.fest = true; bilder(800); window.__neu = []; window.__st = stempel; stempel = (n, k, ...r) => { const s = STEMPEL.get(n); if (!s || s.key !== k) __neu.push(n); return __st(n, k, ...r); }`);
+  try {
+    G(`bilder(200)`); eq(G(`__neu`), []);
+    G(`applyAction(players[0], ['gr', 0]); applyAction(players[0], ['to', 0, 0]); applyAction(players[0], ['pl']); bilder(700)`);
+    ok(!G(`__neu.includes('grund')`), 'Grund neu gezeichnet'); ok(G(`__neu.includes('feld0') && __neu.includes('kopf0') && !__neu.includes('feld1')`), G(`__neu.join()`));
+  } finally { G(`stempel = __st; Apfel.guete.fest = false`); }
+}));
 test('aufräumen', () => { G(`net = null; state = 'menu'`); speicherLeeren(); });
 test('Formklau: Menü liegt auf dem Grund mit den Farbflächen', () => {
   ok(G(`getComputedStyle(document.getElementById('menu')).backgroundImage.includes('radial-gradient')`), 'Menü ohne Farbflächen');
