@@ -324,6 +324,88 @@ test('Bewegung reduzieren: alles steht sofort im Endzustand', () => bewegt('2p',
     ok(weg(gezeigt(0), mitte(0)) < 0.01); eq(G(`[O.pl[0].w, O.pl[0].fest, O.krumen.length]`), [0, 0, 0]); ok(G(`O.slot.every(q => q.t >= 1)`), 'Pool blendet noch um');
   } finally { G(`delete ruhigQuery.matches; Apfel.ruhig = __r[1]`); }
 }));
+// ---- Wechselnde Felder ----
+// Runde rd auf Feld a beginnen (0 = 4×4, 1 = Breit, 2 = Winkel, 3 = Ring, 4 = Zacke)
+const aufFeld = (a, rd = 2) => G(`(() => { round = ${rd}; do { arenaIdx = -1; startRound(); } while (arenaIdx !== ${a}); })()`);
+// Zufall mit festem Anfang: jeder Lauf spielt dieselben Runden
+const festerZufall = fn => {
+  G(`window.__zufall = Math.random; { let s = 12345; Math.random = () => ((s = Math.imul(s, 1664525) + 1013904223 | 0) >>> 0) / 4294967296; }`);
+  try { fn(); } finally { G(`Math.random = __zufall`); }
+};
+test('Felder: Runde 1 immer 4×4, danach eins der vier anderen, nie zweimal hintereinander, für beide dasselbe', () => {
+  const alle = new Set();
+  for (let m = 0; m < 12; m++) {
+    G(`startMatch('2p')`); eq(G(`[arenaIdx, players[0].open]`), [0, 16], 'Runde 1');
+    for (let r = 2, vor = 0; r <= 8; r++) {
+      G(`round++; startRound()`);
+      const a = G(`arenaIdx`); ok(a >= 1 && a <= 4, 'Runde ' + r + ': Feld ' + a); ok(a !== vor, 'zweimal hintereinander'); vor = a; alle.add(a);
+      eq(feldVon(0), feldVon(1)); eq(G(`players.map(p => [p.open, p.filled])`), [[12, 0], [12, 0]]);
+    }
+  }
+  eq(alle.size, 4, 'nicht alle Felder kommen vor'); eq(G(`ARENAS.map(a => a.name)`), ['4×4', 'Breit', 'Winkel', 'Ring', 'Zacke']);
+  G(`startMatch('bot')`); eq(G(`arenaIdx`), 0, 'neues Match'); G(`state = 'menu'`);
+});
+test('Felder: jedes geht auf, und die Tipps stimmen', () => {
+  // je Formart [passt hinein, danach geht der Rest noch auf]
+  const lagen = G(`ARENAS.map(a => { const m = boardMask([...a.rows.join('')].map(c => c === '#' ? 0 : -1)), o = { auf: solvable(m), tipp: !!a.tipp };
+    for (const n of ['Quadrat', 'Linie', 'L', 'T']) { const da = PLACEMENTS.filter(p => TETROS[p.ti].name === n && !(p.mask & m)); o[n] = [da.length > 0, da.some(p => solvable(m | p.mask))]; } return o; })`);
+  lagen.forEach((o, a) => {
+    ok(o.auf, 'Feld ' + a + ' geht nicht auf');
+    const schlecht = ['Quadrat', 'Linie', 'L', 'T'].filter(n => !o[n][1]);
+    eq(schlecht, { 2: ['T'], 3: ['Quadrat', 'T'] }[a] || [], 'Feld ' + a); eq(o.tipp, schlecht.length > 0, 'Tipp auf Feld ' + a);
+  });
+  eq([lagen[2].T[0], lagen[3].T[0], lagen[3].Quadrat[0]], [true, false, false]);
+});
+test('Felder: gesperrte Kästchen bleiben gesperrt, auch beim Leeren; darauf setzen geht nicht', () => {
+  try {
+    G(`startMatch('2p')`); aufFeld(3); G(`state = 'play'; players[0].hand = TETROS[0].piece; players[0].cx = players[0].cy = 1; place(players[0])`);
+    eq(G(`[players[0].filled, !!players[0].hand]`), [0, true], 'ins Loch gesetzt');
+    G(`players[0].hand = TETROS[1].piece.w === 4 ? TETROS[1].piece : rotCW(TETROS[1].piece); players[0].cx = players[0].cy = 0; place(players[0])`);
+    eq(G(`players[0].filled`), 4); G(`resetBoard(players[0])`); eq(G(`players[0].board.map(v => v < 0 ? '.' : v).join('')`), '00000..00..00000');
+    G(`players[0].board = players[0].board.map(v => v < 0 ? v : 1); players[0].filled = 11; players[0].board[0] = 0; players[0].hand = { cells: [[0, 0]], w: 1, h: 1 }; players[0].cx = players[0].cy = 0; place(players[0])`);
+    eq(G(`[state, winner.i]`), ['roundEnd', 0], '12 Kästchen sind ein volles Feld');
+  } finally { G(`state = 'menu'`); }
+});
+test('Felder: Bots aller Stufen bringen jedes Feld zu Ende', () => festerZufall(() => {
+  try {
+    for (const st of ['leicht', 'mittel', 'schwer', 'experte']) for (let a = 0; a < 5; a++) for (let n = 0; n < 2; n++) {
+      G(`mode = 'bot'; players = [makePlayer(0, '${st}'), makePlayer(1, '${st}')]`); aufFeld(a, a ? 2 : 1);
+      const t = G(`(() => { state = 'play'; let t = 0; for (; t < 600 && state === 'play'; t += 1 / 30) update(1 / 30); return t; })()`);
+      ok(G(`state`) === 'roundEnd', st + ' hängt auf ' + G(`ARENAS[${a}].name`)); eq(G(`winner.board.filter(v => v === 1).length`), a ? 12 : 16);
+    }
+  } finally { G(`state = 'menu'`); }
+}));
+test('Felder online: der Gast sieht Feld, Namen und Kästchen des Gastgebers; Unsinn bleibt ohne Folgen', () => {
+  try {
+    for (const a of [1, 2, 3, 4]) {
+      G(`window.__out = []; net = { role: 'host', code: 'ABCDE', connected: true, ack: 0, conn: { open: true, send: m => __out.push(JSON.parse(JSON.stringify(m))) } }; startMatch('online')`); aufFeld(a);
+      G(`state = 'play'; sendSnap(); window.__s = __out.filter(m => m.t === 's').pop()`);
+      const soll = G(`players.map(p => p.board.join())`);
+      G(`net = { role: 'client', code: 'ABCDE', connected: true, seq: 0, pending: [], conn: { send() {}, close() {} } }; players = []; pool = []; arenaIdx = -1; round = 1; onNetData(__s)`);
+      eq(G(`players.map(p => p.board.join())`), soll); eq(G(`[arenaIdx, round, players[1].open]`), [a, 2, 12]);
+    }
+    for (const x of ['99', '-3', '"x"', 'null', '{}']) { G(`onNetData({ ...__s, ar: ${x} }); draw()`); ok(G(`!!ARENAS[arenaIdx]`), 'ar ' + x); }
+  } finally { G(`net = null; players = []; pool = []; arenaIdx = -1; showMenu(); syncUi()`); }
+});
+test('Felder: beim Zählen steht der Tipp auf Winkel und Ring, hochkant zu zweit für beide, und er passt aufs kleinste Handy', () => {
+  // alles, was beim Zählen geschrieben wird: [Text, linker und rechter Rand im Fenster, auf dem Kopf]
+  const zaehlen = a => {
+    aufFeld(a); G(`STEMPEL.clear(); stempelZeit = 0; window.__txt = []; window.__t = text; text = (s, x, y, ...r) => { __t(s, x, y, ...r); const w = ctx.measureText(s).width / 2; __txt.push([s, x === 0 ? L.mx - w : x - w, x === 0 ? L.mx + w : x + w, ctx.getTransform().a < 0]); }`);
+    try { G(`lageSync(); drawZaehlen()`); return G(`__txt`); } finally { G(`text = __t`); }
+  };
+  const da = (a, s) => zaehlen(a).filter(z => z[0] === s);
+  try { G(`net = null; startMatch('bot')`); for (const a of [1, 2, 3, 4]) { const t = G(`ARENAS[${a}].tipp || ''`), z = zaehlen(a).map(z => z[0]); ok(z.includes('Runde 2 · ' + G(`ARENAS[${a}].name`)), z.join()); eq(z.length - z.filter(s => /^(\d|Los!|Runde .*)$/.test(s)).length, t ? 1 : 0, z.join()); if (t) ok(z.includes(t)); } } finally { G(`state = 'menu'`); }
+  for (const [w, h] of [[320, 568], [390, 844], [844, 390]]) mitFinger('2p', w, h, () => {
+    for (const a of [2, 3]) {
+      const z = da(a, G(`ARENAS[${a}].tipp`)); eq(z.map(q => q[3]), h > w ? [false, true] : [false], w + '×' + h);
+      ok(z.every(q => q[1] >= 16 && q[2] <= w - 16), 'Tipp zu breit: ' + z.map(q => q.slice(1, 3)));
+    }
+    eq(da(1, G(`FINGER_HILFE[0]`)).length, h > w ? 2 : 1, 'ohne Tipp bleibt die Hilfe');
+  });
+});
+test('Felder: beim Wechsel blenden auch die Kästchen aus, die es im neuen Feld nicht gibt', () => bewegt('2p', () => {
+  G(`players[0].board.fill(1); players[0].filled = 16; bilder(50); round = 1`); aufFeld(3); G(`bilder(10)`); eq(G(`O.krumen.length`), 16); G(`bilder(400)`); eq(G(`O.krumen.length`), 0);
+}));
 test('Stempel: ruhendes Spiel zeichnet nichts neu, ein gesetztes Kästchen nur, was sich ändert', () => bewegt('bot', () => {
   G(`Apfel.guete.fest = true; bilder(800); window.__neu = []; window.__st = stempel; stempel = (n, k, ...r) => { const s = STEMPEL.get(n); if (!s || s.key !== k) __neu.push(n); return __st(n, k, ...r); }`);
   try {
