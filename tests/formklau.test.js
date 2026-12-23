@@ -265,12 +265,42 @@ test('Bewegung: Nehmen, Bewegen und Drehen gelten sofort, die gezeigte Form komm
   G(`bilder(16)`); ok(weg(gezeigt(0), mitte(0)) > 40, 'springt'); ok(G(`Math.abs(O.pl[0].w) > 0.5`), 'dreht sich nicht sichtbar');
   G(`bilder(600)`); ok(weg(gezeigt(0), mitte(0)) < 0.5, 'kommt nicht an'); ok(G(`Math.abs(O.pl[0].w) < 0.01 && O.pl[0].fest < 0.01`), 'steht noch schief');
 }));
-test('Bewegung: geklaute Form fliegt vom Feld des Gegners, geleertes Feld rieselt, Mischen wirbelt', () => bewegt('2p', () => {
+test('Bewegung: geklaute Form gleitet vom Feld des Gegners, geleertes Feld blendet aus, Mischen blendet um', () => bewegt('2p', () => {
   G(`players[1].hand = TETROS[2].piece; bilder(300); steal(players[0]); bilder(16)`);
-  ok(G(`!!players[0].hand && !!O.pl[0].bogen && O.pl[0].x > W / 2`), 'startet nicht beim Gegner'); G(`bilder(700)`); ok(G(`!O.pl[0].bogen`)); ok(weg(gezeigt(0), mitte(0)) < 0.5);
+  ok(G(`!!players[0].hand && !!O.pl[0].flug && O.pl[0].x > W / 2`), 'startet nicht beim Gegner'); G(`bilder(700)`); ok(G(`!O.pl[0].flug`)); ok(weg(gezeigt(0), mitte(0)) < 0.5);
   G(`players[1].board[0] = players[1].board[5] = 1; players[1].filled = 2; bilder(16); resetBoard(players[1])`); eq(feldVon(1), '0'.repeat(16), 'Feld nicht sofort leer');
   G(`bilder(16)`); eq(G(`O.krumen.length`), 2); G(`bilder(1200)`); eq(G(`O.krumen.length`), 0, 'Reste bleiben liegen');
-  G(`poolT = 0.012; bilder(24)`); eq(G(`O.slot.map(q => q.art)`), Array(4).fill('wirbel')); G(`bilder(1200)`); ok(G(`O.slot.every(q => q.t >= 1)`));
+  G(`poolT = 0.012; bilder(24)`); eq(G(`O.slot.map(q => q.art)`), Array(4).fill('wechsel')); G(`bilder(1200)`); ok(G(`O.slot.every(q => q.t >= 1)`));
+}));
+test('Bewegung: nichts wackelt – kein Überschießen, kein Schütteln, ruhendes Spiel ändert kein Bild', () => bewegt('2p', () => {
+  // Bewegen und Drehen: geradewegs ans Ziel, nie darüber hinaus und nie schräg
+  G(`applyAction(players[0], ['gr', 1]); applyAction(players[0], ['to', 0, 0]); bilder(900); applyAction(players[0], ['to', 3, 0]); window.zx = L.feld[0].x + (players[0].cx + players[0].hand.w / 2) * L.feld[0].c`);
+  const x = [], w = [];
+  for (let i = 0; i < 60; i++) { G(`bilder(8)`); x.push(G(`O.pl[0].x - zx`)); w.push(G(`O.pl[0].w`)); }
+  ok(x.every(v => v < 0.05), 'schießt über das Ziel: ' + Math.max(...x)); ok(w.every(v => v === 0), 'kippt beim Bewegen');
+  G(`applyAction(players[0], ['rot', 1])`); const d = [];
+  for (let i = 0; i < 60; i++) { G(`bilder(8)`); d.push(G(`O.pl[0].w`)); }
+  ok(d.every(v => v < 0.002), 'schwingt beim Drehen nach: ' + Math.max(...d));
+  // Klauen, Leeren, vergebliches Setzen und Setzen: die Felder stehen still (Feld-Stempel immer an derselben Stelle)
+  G(`Apfel.guete.fest = true; window.__orte = new Set(); window.__druck = druck; druck = (s, dx = 0, dy = 0, a = 1, z = 1, ...r) => { for (const i of [0, 1]) if (s && s === STEMPEL.get('feld' + i)) __orte.add(dx + ',' + dy + ',' + z); return __druck(s, dx, dy, a, z, ...r); }`);
+  try {
+    G(`players[1].hand = TETROS[2].piece; bilder(50); steal(players[0]); bilder(300); players[0].board.fill(1); place(players[0]); bilder(300); players[0].board.fill(0); players[1].board[0] = 1; players[1].filled = 1; bilder(16); resetBoard(players[1]); bilder(300); players[0].cx = players[0].cy = 0; place(players[0]); bilder(300)`);
+    eq(G(`[...__orte]`), ['0,0,1'], 'Feld bewegt sich');
+  } finally { G(`druck = __druck; Apfel.guete.fest = false`); }
+  // Ruhe: Klauen bereit, leere Hand, nichts passiert -> zwei Bilder im Abstand einer halben Sekunde sind gleich
+  G(`players.forEach(p => { p.hand = null; p.stealCd = 0; }); floats = []; bilder(1200); window.__a = cv.toDataURL(); bilder(130); window.__b = cv.toDataURL(); bilder(370); window.__c = cv.toDataURL()`);
+  ok(G(`__a === __b && __b === __c`), 'etwas pulsiert noch');
+}));
+test('Bewegung: kein Aufblitzen – Bot-Form nie rot, Quadrat dreht nicht, blasse Pool-Form bleibt blass, Menü steht still', () => bewegt('bot', () => {
+  G(`window.__rot = 0; window.__pn = drawPasstNicht; drawPasstNicht = (...a) => { __rot++; return __pn(...a); }; window.__hell = []; window.__df = drawFormUm; drawFormUm = (p, x, y, c, w, f, a = 1, ...r) => { __hell.push([p, y, a]); return __df(p, x, y, c, w, f, a, ...r); }`);
+  try {
+    G(`players[1].board.fill(1); players[1].hand = TETROS[0].piece; bilder(300)`); eq(G(`__rot`), 0, 'Bot-Form rot');
+    G(`players[0].board.fill(1); players[0].hand = TETROS[0].piece; bilder(50)`); ok(G(`__rot > 0`), 'beim Menschen fehlt das Rot');
+    G(`players[0].hand = players[1].hand = TETROS[0].piece; bilder(50); rotate(players[1], 1)`); eq(G(`O.pl[1].w`), 0, 'Quadrat kreiselt');
+    G(`pool.forEach(s => { s.dead = 1; }); bilder(50); window.__alt = pool.map(s => s.p); __hell.length = 0; poolT = 0.012; bilder(200)`);
+    const h = G(`__hell.filter(z => __alt.includes(z[0])).map(z => [z[2], z[1]])`); ok(h.length > 0 && h.every(z => z[0] <= 0.31), 'blitzt auf: ' + Math.max(...h.map(z => z[0])));
+  } finally { G(`drawPasstNicht = __pn; drawFormUm = __df`); }
+  G(`showMenu()`); eq(G(`document.getAnimations().filter(a => a.effect.getTiming().iterations === Infinity).map(a => a.animationName)`), [], 'im Menü läuft etwas endlos');
 }));
 test('Bewegung: der Finger hält die Form genau dort, wo sie landet', () => mitFinger('bot', 844, 390, () => {
   const z = ziel(0, 0, 0, 3, 2); G(`draw()`); ab(1, karteM(1)); G(`bildDt = 0.008; draw()`); zug(1, z); G(`for (let i = 0; i < 90; i++) draw()`);
@@ -291,7 +321,7 @@ test('Bewegung reduzieren: alles steht sofort im Endzustand', () => bewegt('2p',
   const alt = G(`window.__r = [ruhigQuery.matches, Apfel.ruhig]; Object.defineProperty(ruhigQuery, 'matches', { value: true, configurable: true }); Apfel.ruhig = () => true; 1`);
   try {
     G(`applyAction(players[0], ['gr', 1]); applyAction(players[0], ['rot', 1]); players[1].board[3] = 1; bilder(8); resetBoard(players[1]); poolT = 0.001; bilder(16)`);
-    ok(weg(gezeigt(0), mitte(0)) < 0.01); eq(G(`[O.pl[0].w, O.pl[0].neig, O.pl[0].fest, O.krumen.length]`), [0, 0, 0, 0]); ok(G(`O.slot.every(q => q.t >= 1)`), 'Pool wirbelt');
+    ok(weg(gezeigt(0), mitte(0)) < 0.01); eq(G(`[O.pl[0].w, O.pl[0].fest, O.krumen.length]`), [0, 0, 0]); ok(G(`O.slot.every(q => q.t >= 1)`), 'Pool blendet noch um');
   } finally { G(`delete ruhigQuery.matches; Apfel.ruhig = __r[1]`); }
 }));
 test('Stempel: ruhendes Spiel zeichnet nichts neu, ein gesetztes Kästchen nur, was sich ändert', () => bewegt('bot', () => {

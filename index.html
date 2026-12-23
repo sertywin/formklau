@@ -38,8 +38,8 @@
     padding:var(--a-leiste-platz) max(20px,env(safe-area-inset-right)) var(--a-los-platz) max(20px,env(safe-area-inset-left))}
   /* Los: das Spiel zählt schon, während das Menü darüber wegblendet (Tippen und Klicken gehen gleich ins Spiel) */
   @media (prefers-reduced-motion:no-preference){
-    #menu{transition:opacity .26s ease-out,scale .26s var(--a-feder),display .26s allow-discrete}
-    #menu[hidden]{opacity:0;scale:1.02;pointer-events:none}
+    #menu{transition:opacity .26s ease-out,display .26s allow-discrete}
+    #menu[hidden]{opacity:0;pointer-events:none}
   }
   #menuMain{width:min(960px,100%);margin:0 auto}
   #menuMain .lead{margin:4px 0 0;max-width:62ch}
@@ -83,8 +83,11 @@
   .fk-tasten kbd{display:inline-block;margin:1px 3px 1px 0}
   #menuMain .a-kopf-fuss{max-width:60ch}
 
-  /* Im Spiel ist die Leiste unsichtbar: ihr Ring dreht sich dann nicht weiter, sonst rechnet der Browser in jedem Bild Stile nach */
-  #leiste.away .a-zurueck::before{animation:none}
+  /* Ruhig: die farbigen Ringe an „Alle Spiele“ und Los stehen still, Blätter blenden an ihrem Platz ein
+     (der eigene Name fk-ein hält auch das Wachsen aus dem Knopf in apfel.js ab) */
+  .a-zurueck::before,:root:root .a-los .plan-go:not(.zweit)::before{animation:none}
+  @media (prefers-reduced-motion:no-preference){.card.a-sheet{animation-name:fk-ein}}
+  @keyframes fk-ein{from{opacity:0}}
 
   /* ---------- Sheets über dem Spiel: Online und Ende (.a-sheet über .a-abdunkeln aus apfel.css) ---------- */
   /* über dem Los (20), unter der Leiste oben (30): Zurück bleibt bedienbar */
@@ -367,7 +370,6 @@ function applyTheme(name) {
   for (const k of FARB_REIHE) { map.set(PF_TOENE[oldName][k].c, PF_TOENE[themeName][k].c); map.set(PF_TOENE[oldName][k].ink, PF_TOENE[themeName][k].ink); }
   const re = c => map.get(c) || c;
   for (const pl of players) { const q = pl.farbe && PF_TOENE[themeName][pl.farbe] || TH.p[pl.i]; pl.color = q.c; pl.ink = q.ink; pl.rgb = q.rgb; }
-  for (const q of particles) q.c = re(q.c);
   for (const f of floats) f.c = re(f.c);
 }
 // Hell/Dunkel: thema.js wählt (gemeinsam für alle Spiele, sonst das System) und ruft beim Wechsel Thema.anwenden auf,
@@ -378,7 +380,7 @@ applyTheme(Thema.aktuell());
 const UI = Apfel.SCHRIFT, MONO = 'ui-monospace, "SF Mono", "JetBrains Mono", monospace';
 // Die Zeichenfläche lädt Schriften nicht selbst an
 if (document.fonts && document.fonts.load) for (const f of ['400 16px Inter', '600 16px Inter', '700 16px Inter', "500 16px 'JetBrains Mono'"]) document.fonts.load(f).then(() => STEMPEL.clear(), () => {});
-// Weniger Bewegung eingestellt: nichts pulsiert, wackelt oder läuft von selbst
+// Weniger Bewegung eingestellt: alles steht sofort an seinem Platz
 const ruhigQuery = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 const ruhig = () => !!(ruhigQuery && ruhigQuery.matches);
 
@@ -559,7 +561,7 @@ function deser(a) {
 // ---- Spielzustand ----
 let poolT = POOL_REFRESH;
 let players = [], pool = [], mode = '2p', state = 'menu', stateT = 0, round = 1, arenaIdx = -1, winner = null, time = 0;
-let particles = [], floats = [];
+let floats = [];
 let net = null, netEvents = [];
 const isClient = () => !!(net && net.role === 'client');
 const myIdx = () => net ? (net.role === 'host' ? 0 : 1) : -1;
@@ -662,7 +664,7 @@ function lageSync(jedesBild) {
   lageNeu(key);
   return true;
 }
-function lageNeu(key) { lageKey = key; fingerAus(); particles = []; floats = []; O = optikNeu(); resize(); }
+function lageNeu(key) { lageKey = key; fingerAus(); floats = []; O = optikNeu(); resize(); }
 // Punkt in der Lage der Maus und zurück: so gehen Punkte auf einem Feld übers Netz, denn der Freund kann eine andere Lage haben
 const insNetz = (i, [x, y]) => { const f = L.feld[i]; return [BX[i] + (x - f.x) / f.c * CELL, BOARD_Y + (y - f.y) / f.c * CELL]; };
 const ausNetz = (i, [x, y]) => { const f = L.feld[i]; return [f.x + (x - BX[i]) / CELL * f.c, f.y + (y - BOARD_Y) / CELL * f.c]; };
@@ -690,7 +692,7 @@ function makePlayer(i, level) {
   return {
     i, name: L ? 'Bot · ' + L.label : 'Spieler ' + (i + 1), color: COLORS[i].c, ink: COLORS[i].ink, rgb: COLORS[i].rgb,
     board: [], open: 0, filled: 0, cx: 1, cy: 1, hand: null,
-    stealCd: STEAL_START, wins: 0, shake: 0, fail: 0,
+    stealCd: STEAL_START, wins: 0, fail: 0,
     bot: L ? { t: 1.5, plan: null, ...L } : null,
   };
 }
@@ -763,13 +765,13 @@ function startRound() {
       pl.board.push(v);
       if (v === 0) pl.open++;
     }
-    pl.filled = 0; pl.hand = null; pl.cx = 1; pl.cy = 1; pl.stealCd = STEAL_START; pl.shake = 0; pl.fail = 0;
+    pl.filled = 0; pl.hand = null; pl.cx = 1; pl.cy = 1; pl.stealCd = STEAL_START; pl.fail = 0;
     if (pl.bot) { pl.bot.plan = null; pl.bot.t = 1.5; }
   }
   pool = newPool();
   for (const s of pool) s.p = genShared();
   poolT = POOL_REFRESH;
-  particles = []; floats = []; winner = null;
+  floats = []; winner = null;
   held.clear(); fingerAus();
   state = 'count'; stateT = 2.4;
 }
@@ -789,7 +791,7 @@ function rotate(pl, dir, silent) {
   const o = pl.hand, n = dir > 0 ? rotCW(o) : rotCCW(o);
   pl.cx += Math.floor((o.w - n.w) / 2); pl.cy += Math.floor((o.h - n.h) / 2);
   pl.hand = n; clampCursor(pl);
-  if (!silent) { optikDreh(pl, dir); sfx('rot', 1, pl.i); }
+  if (!silent) { if (!formGleich(o, n)) optikDreh(pl, dir); sfx('rot', 1, pl.i); }
 }
 // Nehmen aus dem gemeinsamen Pool. Wer schon etwas hält, tauscht es gegen die Form auf dem Platz.
 function grab(pl, i) {
@@ -808,11 +810,6 @@ function grab(pl, i) {
   if (pl.bot && !pl.hand) pl.bot.plan = null;
 }
 function cellCenter(pl, x, y) { const f = L.feld[pl.i]; return [f.x + (x + 0.5) * f.c, f.y + (y + 0.5) * f.c]; }
-function cellFx(pl, X, Y) {
-  const [px, py] = cellCenter(pl, X, Y);
-  for (let k = 0; k < 4; k++)
-    particles.push({ x: px, y: py, vx: (Math.random() - 0.5) * 300, vy: -80 - Math.random() * 220, life: 0.6, max: 0.6, c: pl.color, s: 6 + Math.random() * 5 });
-}
 function place(pl) {
   const p = pl.hand;
   if (!p) return;
@@ -820,7 +817,6 @@ function place(pl) {
   for (const [x, y] of p.cells) {
     const X = pl.cx + x, Y = pl.cy + y;
     pl.board[Y * G + X] = 1;
-    cellFx(pl, X, Y);
   }
   optikSetzen(pl, pieceMask(p, pl.cx, pl.cy));
   pl.filled += p.cells.length; pl.hand = null;
@@ -829,7 +825,6 @@ function place(pl) {
 }
 function stealFx(pl, op, from) {
   const [x, y] = feldMitte(op.i);
-  op.shake = 0.4;
   optikKlau(pl, op, from);
   floats.push({ x, y, i: op.i, text: 'Geklaut!', c: pl.color, t: 1.1 });
 }
@@ -860,7 +855,7 @@ function resetBoard(pl) {
   sfx('reset', 1, pl.i);
 }
 function resetFx(pl) {
-  pl.shake = 0.25; pl.resetFlash = 0.45;
+  pl.resetFlash = 0.45;
   const [x, y] = feldMitte(pl.i);
   floats.push({ x, y, i: pl.i, text: 'Geleert', c: pl.color, t: 0.9 });
 }
@@ -1334,12 +1329,10 @@ function update(dt) {
     }
   }
   for (const pl of players) {
-    pl.shake = Math.max(0, pl.shake - dt); pl.fail = Math.max(0, pl.fail - dt);
+    pl.fail = Math.max(0, pl.fail - dt);
     pl.resetFlash = Math.max(0, (pl.resetFlash || 0) - dt);
   }
-  for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 700 * dt; p.life -= dt; }
-  if (particles.length) particles = particles.filter(p => p.life > 0);
-  for (const f of floats) { f.t -= dt; if (!ruhig()) f.y -= 30 * dt; }
+  for (const f of floats) f.t -= dt;
   if (floats.length) floats = floats.filter(f => f.t > 0);
 }
 
@@ -1348,27 +1341,26 @@ function update(dt) {
 // wird nirgends in der Spiellogik gelesen. optikSchritt(dt) vergleicht vor jedem Bild, was sich geändert hat; das geht beim
 // Gastgeber und beim Gast gleich, und der Gegner wandert zwischen zwei Schnappschüssen weiter statt zu springen. Was man nur
 // im Augenblick weiß (woher eine Form kommt), melden optikNehmen, optikKlau, optikSetzen und optikDreh.
-// Je Spieler (O.pl): x, y, c, w = Mitte, Kästchengröße und Winkel der gezeigten Form; neig = Schräglage in der Bewegung;
+// Bewegt wird nur, was etwas erklärt (wohin eine Form geht, woher sie kommt); nichts wackelt, federt nach oder pulsiert.
+// Je Spieler (O.pl): x, y, c, w = Mitte, Kästchengröße und Winkel der gezeigten Form;
 // fest = 1 volle Farbe (unterwegs), 0 Vorschau auf dem Feld. Je Platz im Pool (O.slot): wie die Form gerade hereinkommt.
 function optikNeu() {
-  return { neu: true, bild: 0, state: '', runde: 0, poolT: 0, schleier: 0, timer: 1, los: 0, sieg: 9, blatt: 0, krumen: [],
-    pl: [0, 1].map(() => ({ ref: null, brett: new Int8Array(G * G), fort: 0, klau: 0, bereit: 9, war: false, punkt: 9, lohnt: 0, nein: 0,
-      stoss: Apfel.feder({ steif: 420, daempf: 19 }), setz: null, da: false, x: 0, y: 0, vx: 0, vy: 0, c: 0, w: 0, vw: 0, neig: 0, fest: 0,
-      bogen: null, zug: null, ox: 0, oy: 0, gx: 0, gy: 0, ga: 0 })),
-    slot: Array.from({ length: POOL_N }, () => ({ p: null, alt: null, art: '', t: 9, dauer: 1, von: null, hov: 0, wx: 0, wy: 0, wBild: -1 })) };
+  return { neu: true, bild: 0, state: '', runde: 0, poolT: 0, schleier: 0, timer: 1, los: 0, blatt: 0, sieger: -1, krumen: [],
+    pl: [0, 1].map(() => ({ ref: null, brett: new Int8Array(G * G), fort: 0, klau: 0, bereit: 9, war: false, nein: 0,
+      setz: null, da: false, x: 0, y: 0, vx: 0, vy: 0, c: 0, w: 0, vw: 0, fest: 0,
+      flug: null, zug: null, ox: 0, oy: 0, gx: 0, gy: 0, ga: 0 })),
+    slot: Array.from({ length: POOL_N }, () => ({ p: null, alt: null, tot: false, altTot: false, art: '', t: 9, dauer: 1, von: null, hov: 0, wx: 0, wy: 0, wBild: -1 })) };
 }
 let O = optikNeu(), bildDt = 0;
 const outCubic = t => 1 - Math.pow(1 - t, 3);
-const outBack = t => 1 + 2.4 * Math.pow(t - 1, 3) + 1.4 * Math.pow(t - 1, 2);   // schießt kurz über das Ziel hinaus
-const streu = k => { const v = Math.sin(k * 12.9898) * 43758.5453; return v - Math.floor(v); };   // fester „Zufall“ 0…1, ohne Math.random des Spiels
 const formGleich = (a, b) => !!a && !!b && a.w === b.w && a.h === b.h && a.cells.length === b.cells.length && a.cells.every(c => b.cells.some(d => d[0] === c[0] && d[1] === c[1]));
 const drehGleich = (a, b) => !!a && !!b && rotations(a).some(q => formGleich(q, b));
-// Mitte und Größe eines Platzes im Pool, Kästchengröße einer Form darauf
+// Mitte und Größe eines Platzes im Pool, Kästchengröße einer Form darauf (darunter bleibt Platz für „passt nicht“)
 function platz(i) {
   if (L.finger) { const k = L.karten[i]; return { x: k.x + k.s / 2, y: k.y + k.s / 2, s: k.s }; }
   const [x, y] = cardPos(i); return { x: x + CARD / 2, y: y + CARD / 2, s: CARD };
 }
-const poolC = (p, s) => L.finger ? Math.min(s * 0.2, (s - 14) / p.w) : Math.min(30, (CARD - 64) / p.w, (CARD - 64) / p.h);
+const poolC = (p, s) => L.finger ? Math.min(s * 0.2, (s - 14) / p.w, s > 66 ? (s - 36) / p.h : s) : Math.min(30, (CARD - 64) / p.w, (CARD - 64) / p.h);
 // Form von Platz i genommen: sie startet dort (oder am Finger, der sie schon hielt). tausch: die alte fliegt zurück auf den Platz
 function optikNehmen(pl, i, p, tausch) {
   const H = O.pl[pl.i], q = O.slot[i];
@@ -1376,23 +1368,23 @@ function optikNehmen(pl, i, p, tausch) {
   if (tausch && H.da) q.von = { x: H.x, y: H.y, c: H.c, farbe: pl.color };
   const k = platz(i), amFinger = q.wBild >= O.bild - 1;
   H.x = amFinger ? q.wx : k.x; H.y = amFinger ? q.wy : k.y; H.c = poolC(p, k.s);
-  H.vx = H.vy = H.w = H.vw = H.neig = 0; H.fest = 1; H.da = true; H.bogen = H.zug = null;
+  H.vx = H.vy = H.w = H.vw = 0; H.fest = 1; H.da = true; H.flug = H.zug = null;
 }
-// Geklaut: die Form fliegt vom Feld des Gegners im Bogen herüber
+// Geklaut: die Form gleitet vom Feld des Gegners herüber
 function optikKlau(pl, op, from) {
   const H = O.pl[pl.i], c = L.feld[op.i].c;
   H.x = from[0]; H.y = from[1]; H.c = c; H.vx = H.vy = H.w = H.vw = 0; H.fest = 1; H.da = true; H.zug = null;
-  H.bogen = { x: from[0], y: from[1], c, t: 0 };
+  H.flug = { x: from[0], y: from[1], c, t: 0 };
   O.pl[op.i].da = false;
 }
-// Gesetzt: die Kästchen der Maske rücken von dort, wo man die Form gesehen hat, an ihren Platz und geben kurz nach
+// Gesetzt: die Kästchen der Maske rücken von dort, wo man die Form gesehen hat, an ihren Platz
 function optikSetzen(pl, maske) {
   const H = O.pl[pl.i], F = L.feld[pl.i];
   let x0 = G, y0 = G, x1 = 0, y1 = 0;
   for (let j = 0; j < G * G; j++) if (maske & (1 << j)) { const x = j % G, y = (j / G) | 0; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + 1); y1 = Math.max(y1, y + 1); }
   const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, dx = H.x - (F.x + mx * F.c), dy = H.y - (F.y + my * F.c), nah = H.da && Math.hypot(dx, dy) < 2.5 * F.c;
-  H.setz = { maske, mx, my, dx: nah ? dx : 0, dy: nah ? dy : 0, w: nah ? H.w + H.neig : 0, t: 0 };
-  H.stoss.v += (L.kopfueber === pl.i ? -1 : 1) * 95 * F.c / CELL; H.da = false; H.bogen = null;
+  H.setz = { maske, mx, my, dx: nah ? dx : 0, dy: nah ? dy : 0, w: nah ? H.w : 0, t: 0 };
+  H.da = false; H.flug = null;
 }
 // Die Form in der Hand wandert auf Platz i zurück
 function optikAblegen(pl, i) { const H = O.pl[pl.i]; if (H.da) O.slot[i].von = { x: H.x, y: H.y, c: H.c, farbe: pl.color }; H.da = false; }
@@ -1404,20 +1396,17 @@ function optikSchritt(dt) {
   const geben = state === 'count' && wechsel;   // neue Runde: der Pool wird ausgeteilt
   if (wechsel && !still) {
     if (state === 'play' && vor === 'count') O.los = 0.45;
-    if ((state === 'roundEnd' || state === 'matchEnd') && vor === 'play' && winner) {
-      O.sieg = 0; O.pl[winner.i].punkt = 0;
-      // Match gewonnen: Konfetti, wenn ein Mensch an diesem Gerät gewonnen hat
-      if (state === 'matchEnd' && !winner.bot && (!net || winner.i === myIdx())) Apfel.konfetti({ farben: [winner.color, TH.gelb, winner.color, TH.gruen, TH.orange] });
-    }
+    // Match gewonnen: Konfetti, wenn ein Mensch an diesem Gerät gewonnen hat
+    if (state === 'matchEnd' && vor === 'play' && winner && !winner.bot && (!net || winner.i === myIdx())) Apfel.konfetti({ farben: [winner.color, TH.gelb, winner.color, TH.gruen, TH.orange] });
   }
-  O.state = state; O.runde = round;
-  O.sieg += dt; O.los = Math.max(0, O.los - dt);
+  O.state = state; O.runde = round; if (winner) O.sieger = winner.i;
+  O.los = Math.max(0, O.los - dt);
   const sch = state === 'count' ? 0.55 : (state === 'roundEnd' || state === 'matchEnd') && winner ? 0.7 : 0;
   O.schleier = frisch ? sch : Apfel.weich(O.schleier, sch, dt, 0.09);
   const blatt = sch === 0.7 && !endeAuf;
-  O.blatt = still ? +blatt : clamp(O.blatt + (blatt ? dt / 0.35 : -dt / 0.18), 0, 1);
+  O.blatt = still ? +blatt : clamp(O.blatt + (blatt ? dt / 0.25 : -dt / 0.18), 0, 1);
 
-  // Pool: neue Formen fallen herein, beim Mischen wirbeln alle um die Mitte, zurückgelegte fliegen vom Spieler auf den Platz
+  // Pool: neue Formen blenden auf ihrem Platz ein (beim Mischen geht die alte in die neue über), zurückgelegte gleiten vom Spieler auf den Platz
   const gemischt = state === 'play' && vor === 'play' && poolT > O.poolT + 1;
   O.poolT = poolT;
   const zeit = clamp(poolT / POOL_REFRESH, 0, 1);
@@ -1425,61 +1414,51 @@ function optikSchritt(dt) {
   for (let i = 0; i < pool.length; i++) {
     const s = pool[i], q = O.slot[i];
     if (gemischt || geben || s.p !== q.p) {
-      q.alt = gemischt ? q.p : null; q.p = s.p;
+      q.alt = gemischt ? q.p : null; q.altTot = q.tot; q.p = s.p;
       if (s.p && !still && (geben || !O.neu)) {
-        q.art = gemischt ? 'wirbel' : geben ? 'geben' : q.von ? 'flug' : 'neu';
-        q.dauer = { wirbel: 0.5, geben: 0.42, flug: 0.32, neu: 0.36 }[q.art];
-        q.t = gemischt ? -i * 0.05 : geben ? -(0.25 + i * 0.09) / q.dauer : 0;
+        q.art = gemischt ? 'wechsel' : q.von && !geben ? 'flug' : 'neu';
+        q.dauer = { wechsel: 0.3, flug: 0.32, neu: 0.2 }[q.art];
+        q.t = 0;
         q.quelle = q.von;
       } else q.t = 9;
       q.von = null;
     }
+    q.tot = s.dead > 0;
     if (q.t < 1) q.t += dt / q.dauer;
     const hov = !L.finger && !!s.p && hoveredKind('slot', i) && canControl(mouseOwner()) ? 1 : 0;
     q.hov = still ? hov : Apfel.weich(q.hov, hov, dt, 0.05);
   }
 
   for (const pl of players) {
-    const H = O.pl[pl.i], F = L.feld[pl.i], wo = L.kopfueber === pl.i ? -1 : 1;
-    // Was vom Feld verschwindet: „Feld leeren“ lässt die Kästchen rieseln, vor der neuen Runde schrumpfen sie weg
+    const H = O.pl[pl.i], F = L.feld[pl.i];
+    // Was vom Feld verschwindet („Feld leeren“, neue Runde), blendet an seinem Platz aus
     for (let j = 0; j < G * G; j++) {
       const v = pl.board[j];
-      if (H.brett[j] === 1 && v === 0 && !frisch) {
-        const x = j % G, y = (j / G) | 0, r = streu(j + 1), rieselt = state === 'play';
-        O.krumen.push({ x: F.x + (x + 0.5) * F.c, y: F.y + (y + 0.5) * F.c, c: F.c, farbe: H.ref ? H.ref.color : pl.color, rieselt, g: wo * 1500 * F.c / CELL,
-          vx: (r - 0.5) * 1.6 * F.c, vy: -wo * (0.4 + r) * F.c, w: 0, vw: (r - 0.5) * 7, t: rieselt ? -(wo > 0 ? G - 1 - y : y) * 0.045 - r * 0.05 : -(x + y) * 0.03 });
-      }
+      if (H.brett[j] === 1 && v === 0 && !frisch) O.krumen.push({ x: F.x + (j % G + 0.5) * F.c, y: F.y + (((j / G) | 0) + 0.5) * F.c, c: F.c, farbe: H.ref ? H.ref.color : pl.color, t: 0, oben: geben && pl.i === O.sieger });
       H.brett[j] = v;
     }
     const fort = pl.open ? pl.filled / pl.open : 0, bereit = pl.stealCd <= 0, klau = clamp(1 - pl.stealCd / STEAL_CD, 0, 1);
-    const lohnt = bereit && state === 'play' && players[1 - pl.i].hand ? 1 : 0;
-    if (frisch || H.ref !== pl) { H.ref = pl; H.fort = fort; H.klau = klau; H.war = bereit; H.lohnt = lohnt; H.da = false; H.bogen = H.setz = null; if (O.neu) H.punkt = 9; }
-    H.fort = Apfel.weich(H.fort, fort, dt, 0.12); H.klau = Apfel.weich(H.klau, klau, dt, 0.07); H.lohnt = Apfel.weich(H.lohnt, lohnt, dt, 0.06);
+    if (frisch || H.ref !== pl) { H.ref = pl; H.fort = fort; H.klau = klau; H.war = bereit; H.da = false; H.flug = H.setz = null; }
+    H.fort = Apfel.weich(H.fort, fort, dt, 0.12); H.klau = Apfel.weich(H.klau, klau, dt, 0.07);
     if (bereit && !H.war) H.bereit = 0;
-    H.war = bereit; H.bereit += dt; H.punkt += dt; H.nein = Math.max(0, H.nein - dt);
-    if (H.setz && (H.setz.t += dt) > 0.5) H.setz = null;
-    H.stoss.schritt(dt);
+    H.war = bereit; H.bereit += dt; H.nein = Math.max(0, H.nein - dt);
+    if (H.setz && (H.setz.t += dt) > 0.3) H.setz = null;
     handSchritt(pl, H, F, dt, still);
   }
-  let n = 0;
-  for (const k of O.krumen) {
-    k.t += dt;
-    if (k.t > 0 && k.rieselt) { k.vy += k.g * dt; k.x += k.vx * dt; k.y += k.vy * dt; k.w += k.vw * dt; }
-    if (k.t < (k.rieselt ? 0.6 : 0.24)) O.krumen[n++] = k;
-  }
-  O.krumen.length = n;
+  O.krumen = O.krumen.filter(k => (k.t += dt) < 0.2);
   O.neu = false;
 }
-// Die Form in der Hand: am Finger genau dort, wo er sie hält, sonst eine straffe Feder zum Kästchen oder zum Mauszeiger
+// Die Form in der Hand: am Finger genau dort, wo er sie hält, sonst zieht eine Feder sie zum Kästchen oder zum
+// Mauszeiger, genau so gedämpft, dass sie nicht über das Ziel hinausschießt (Dämpfung = 2·√Steife)
 function handSchritt(pl, H, F, dt, still) {
-  const zug = L.finger ? zugVon(pl) : null, p = zug ? stueck(zug) : pl.hand, C = F.c, w = p ? p.w : 1, h = p ? p.h : 1, x0 = H.x;
+  const zug = L.finger ? zugVon(pl) : null, p = zug ? stueck(zug) : pl.hand, C = F.c, w = p ? p.w : 1, h = p ? p.h : 1;
   const zx = F.x + (pl.cx + w / 2) * C, zy = F.y + (pl.cy + h / 2) * C, da = H.da;
   if (zug) {
     const [x, y] = schwebe(zug);
     if (H.zug !== zug) { H.zug = zug; H.ox = da ? H.x - x : 0; H.oy = da ? H.y - y : 0; if (!da) H.c = C / 2; H.ga = 0; }
     const rest = still ? 0 : Math.exp(-dt / 0.045);
     H.ox *= rest; H.oy *= rest; H.x = x + H.ox; H.y = y + H.oy; H.c = Apfel.weich(H.c, C, dt, 0.045);
-    H.vx = H.vy = 0; H.fest = 1; H.da = true; H.bogen = null;
+    H.vx = H.vy = 0; H.fest = 1; H.da = true; H.flug = null;
     // Vorschau auf dem Feld, solange die Form darüber schwebt: gleitet von Kästchen zu Kästchen
     const t = H.ga < 0.05 ? 0.001 : 0.04;
     H.gx = Apfel.weich(H.gx, zx, dt, t); H.gy = Apfel.weich(H.gy, zy, dt, t);
@@ -1488,15 +1467,14 @@ function handSchritt(pl, H, F, dt, still) {
     H.zug = null;
     const amZeiger = !!(p && !L.finger && drag && drag.pl === pl && !(hover && hover.kind === 'board' && hover.side === pl.i));
     const tx = amZeiger ? mouse[0] : zx, ty = amZeiger ? mouse[1] : zy, tc = amZeiger ? 34 : C;
-    if (!da || still) { H.x = tx; H.y = ty; H.c = tc; H.vx = H.vy = H.w = H.vw = 0; H.da = true; H.fest = amZeiger ? 1 : 0; H.bogen = null; }
-    else if (H.bogen) {
-      const b = H.bogen; b.t = Math.min(1, b.t + dt / 0.42);
-      const e = b.t < 0.5 ? 2 * b.t * b.t : 1 - 2 * (1 - b.t) * (1 - b.t), hoch = Math.sin(b.t * Math.PI);
-      H.x = b.x + (tx - b.x) * e; H.y = b.y + (ty - b.y) * e - hoch * (L.finger ? 1 : 1.2) * C;
-      H.c = (b.c + (tc - b.c) * e) * (1 + 0.15 * hoch); H.w = (pl.i ? -1 : 1) * (e - 1) * Math.PI * 2; H.fest = 1;
-      if (b.t >= 1) { H.bogen = null; H.w = 0; }
+    if (!da || still) { H.x = tx; H.y = ty; H.c = tc; H.vx = H.vy = H.w = H.vw = 0; H.da = true; H.fest = amZeiger ? 1 : 0; H.flug = null; }
+    else if (H.flug) {
+      const b = H.flug; b.t = Math.min(1, b.t + dt / 0.42);
+      const e = b.t < 0.5 ? 2 * b.t * b.t : 1 - 2 * (1 - b.t) * (1 - b.t);
+      H.x = b.x + (tx - b.x) * e; H.y = b.y + (ty - b.y) * e; H.c = b.c + (tc - b.c) * e; H.w = 0; H.fest = 1;
+      if (b.t >= 1) H.flug = null;
     } else {
-      const k = amZeiger ? 3600 : 900, c = amZeiger ? 110 : 50;
+      const k = amZeiger ? 3600 : 900, c = amZeiger ? 120 : 60;
       for (let r = dt; r > 0; r -= 1 / 240) {
         const s = Math.min(r, 1 / 240);
         H.vx += ((tx - H.x) * k - H.vx * c) * s; H.x += H.vx * s; H.vy += ((ty - H.y) * k - H.vy * c) * s; H.y += H.vy * s;
@@ -1504,9 +1482,8 @@ function handSchritt(pl, H, F, dt, still) {
       H.c = Apfel.weich(H.c, tc, dt, 0.05); H.fest = Apfel.weich(H.fest, amZeiger ? 1 : 0, dt, 0.07);
     }
   }
-  if (!H.bogen) for (let r = dt; r > 0; r -= 1 / 240) { const s = Math.min(r, 1 / 240); H.vw += (-H.w * 620 - H.vw * 36) * s; H.w += H.vw * s; }
+  if (!H.flug) for (let r = dt; r > 0; r -= 1 / 240) { const s = Math.min(r, 1 / 240); H.vw += (-H.w * 620 - H.vw * 50) * s; H.w += H.vw * s; }
   if (still) H.w = H.vw = 0;
-  H.neig = Apfel.weich(H.neig, da && p && dt > 0 && !still && !H.bogen ? clamp((H.x - x0) / dt / C * 0.011, -0.15, 0.15) : 0, dt, 0.06);
 }
 
 // ---- Zeichnen ----
@@ -1669,8 +1646,8 @@ function fuellung(x, y, w, h, f, farbe, rechts) {
 }
 const hoveredKind = (kind, i, side) => !!(hover && state === 'play' && hover.kind === kind && (i === undefined || hover.i === i)
   && (side === undefined || hover.side === side));
-// kurzes Kopfschütteln, wenn etwas gerade nicht geht (t läuft von dauer auf 0)
-const schuettel = (t, dauer, weit) => t > 0 && !ruhig() ? Math.sin((dauer - t) * 48) * weit * t / dauer : 0;
+// Geht etwas gerade nicht, wird der Knopf kurz blasser (nein läuft von 0,3 auf 0)
+const blass = nein => 1 - 0.5 * nein / 0.3;
 // Klauen bereit: Kapsel in der Spielerfarbe wie ein farbiger iOS-Knopf, sonst läuft eine Fortschrittsleiste bis dahin
 function drawKlau(pl) {
   const x = METER_X[pl.i], H = O.pl[pl.i];
@@ -1678,13 +1655,13 @@ function drawKlau(pl) {
     druck(stempel('klauLeer' + pl.i, '', x, 140, METER_W, 36, () => { text('Klauen', x + METER_W / 2, 151, 13, TEXT2, UI, 'center', 500); bahn(x + 16, 166, METER_W - 32, 6); }));
     fuellung(x + 16, 166, METER_W - 32, 6, H.klau, pl.color); return;
   }
-  const hov = hoveredKind('steal', undefined, pl.i) && canControl(pl), pulse = ruhig() || hov ? 1 : 0.88 + 0.12 * Math.sin(time * 6);
+  const hov = hoveredKind('steal', undefined, pl.i) && canControl(pl);
   const s = stempel('klau' + pl.i, pl.color + hov, x - 45, 110, METER_W + 90, 120, () => {
     ctx.save(); schatten(`rgba(${pl.rgb},${hov ? 0.45 : 0.3})`, hov ? 18 : 14, 5); rr(x, 145, METER_W, 32, 16); ctx.fillStyle = pl.color; ctx.fill(); ctx.restore();
     if (hov) { rr(x, 145, METER_W, 32, 16); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fill(); }
     text('Klauen bereit', x + METER_W / 2, 162, 15, schriftAuf(pl.color), UI, 'center', 600);
   });
-  druck(s, schuettel(H.nein, 0.3, 7), 0, pulse, H.bereit < 0.35 ? 0.8 + 0.2 * outBack(H.bereit / 0.35) : 1, x + METER_W / 2, 161);
+  druck(s, 0, 0, blass(H.nein) * Math.min(1, 0.3 + H.bereit * 5));
 }
 const TIMER_Y = BOARD_Y + 2 * CARD + CARD_GAP + 12;
 // Leiste unter dem Pool: läuft ab bis zum nächsten Neumischen, in der letzten Sekunde rot
@@ -1719,9 +1696,9 @@ function leerKnopf(pl, blitz, hov) {
   ctx.fillStyle = blitz ? `rgba(${pl.rgb},${0.15 + blitz * 0.35})` : hov ? TH.fuell : TH.fuell3; ctx.fill();
   text('Feld leeren', x + RESET_W / 2, y + RESET_H / 2 + 1, 15, on || blitz ? pl.ink : MUTED, UI, 'center', 600);
 }
-// Pool: jede Form liegt auf einer weißen Karte; beim Draufzeigen hebt sie sich und bekommt einen Ring in der Farbe
+// Pool: jede Form liegt auf einer weißen Karte; beim Draufzeigen bekommt sie einen Ring in der Farbe
 // dessen, dem die Maus gerade gehört (wie die gewählte Kachel im Menü). Kommt eine Form gerade an, liegt nur die leere
-// Karte bereit, und die Form wird darüber gezeichnet (erst alle Karten, dann alle Formen: beim Mischen kreuzen sie sich)
+// Karte bereit, und die Form wird darüber gezeichnet (erst alle Karten, dann alle Formen: eine zurückgelegte gleitet über andere Karten)
 let formNr = 0;
 const FORM_NR = new WeakMap();
 const nrVon = p => { let n = FORM_NR.get(p); if (!n) FORM_NR.set(p, n = ++formNr); return n; };
@@ -1737,35 +1714,28 @@ function drawPool() {
       karte(x, y, gr, gr, r);
       if (!ruht) return;
       const c = poolC(da, gr);
-      drawPiece(da, k.x - da.w * c / 2, k.y - da.h * c / 2 - (schrift ? 8 : 0), c, NEUTRAL.c, tot ? 0.3 : 1);
+      drawPiece(da, k.x - da.w * c / 2, k.y - da.h * c / 2, c, NEUTRAL.c, tot ? 0.3 : 1);
       if (schrift) text(L.finger ? 'passt nicht' : 'passt bei niemandem', k.x, y + gr - (L.finger ? 10 : 20), L.finger ? 11 : 13, BAD, UI, 'center', 600);
     });
-    druck(st, 0, -3 * q.hov);
-    if (q.hov > 0.02 && owner) { ctx.globalAlpha = q.hov; rr(x + 1.25, y + 1.25 - 3 * q.hov, gr - 2.5, gr - 2.5, 21); ctx.lineWidth = 2.5; ctx.strokeStyle = owner.color; ctx.stroke(); ctx.globalAlpha = 1; }
+    druck(st);
+    if (q.hov > 0.02 && owner) { ctx.globalAlpha = q.hov; rr(x + 1.25, y + 1.25, gr - 2.5, gr - 2.5, 21); ctx.lineWidth = 2.5; ctx.strokeStyle = owner.color; ctx.stroke(); ctx.globalAlpha = 1; }
   }
   for (let i = 0; i < pool.length; i++) { const q = O.slot[i]; if (q.p && pool[i].p === q.p && q.t < 1) drawKommend(q, i, pool[i].dead > 0); }
 }
-// Eine Form auf dem Weg zu ihrem Platz
+// Eine Form, die gerade ankommt: eine zurückgelegte gleitet her, neue blenden auf ihrem Platz ein
 function drawKommend(q, i, tot) {
-  const k = platz(i), p = q.p, c = poolC(p, k.s), t = clamp(q.t, 0, 1), e = outCubic(t), a = tot ? 0.3 : 1;
+  const k = platz(i), p = q.p, c = poolC(p, k.s), t = clamp(q.t, 0, 1), a = tot ? 0.3 : 1;
   if (q.art === 'flug' && q.quelle) {
-    const v = q.quelle, x = v.x + (k.x - v.x) * e, y = v.y + (k.y - v.y) * e, s = v.c + (c - v.c) * e;
+    const v = q.quelle, e = outCubic(t), x = v.x + (k.x - v.x) * e, y = v.y + (k.y - v.y) * e, s = v.c + (c - v.c) * e;
     drawFormUm(p, x, y, s, 0, NEUTRAL.c, a);
     if (v.farbe && e < 0.98) drawFormUm(p, x, y, s, 0, v.farbe, 1 - e);   // gibt ihre Farbe ab
     return;
   }
-  if (q.art === 'wirbel') {
-    let mx = 0, my = 0; for (let j = 0; j < POOL_N; j++) { const m = platz(j); mx += m.x / POOL_N; my += m.y / POOL_N; }
-    // die alte Form wird in die Mitte gezogen, die neue kommt im Bogen von dort
-    const u = clamp((q.t + i * 0.05) / 0.4, 0, 1), flach = L.hoch ? 0.3 : 1, dreh = (winkel, r) => [mx + ((k.x - mx) * Math.cos(winkel) - (k.y - my) * Math.sin(winkel)) * r, my + ((k.x - mx) * Math.sin(winkel) * flach + (k.y - my) * Math.cos(winkel)) * r];
-    if (q.alt && u < 1) { const [x, y] = dreh(u * 1.3, 1 - u * 0.75); drawFormUm(q.alt, x, y, poolC(q.alt, k.s) * (1 - 0.6 * u), u * 1.8, NEUTRAL.c, 1 - u); }
-    if (q.t > 0) { const [x, y] = dreh((e - 1) * 1.9, 0.25 + 0.75 * e); drawFormUm(p, x, y, c * (0.4 + 0.6 * outBack(t)), (e - 1) * 2.4, NEUTRAL.c, a * Math.min(1, t * 5)); }
-    return;
-  }
-  if (q.t > 0) drawFormUm(p, k.x, k.y - (1 - e) * k.s * 0.3, c * (0.4 + 0.6 * outBack(t)), (e - 1) * 0.5, NEUTRAL.c, a * Math.min(1, t * 4));
+  // beim Mischen geht die alte Form auf ihrem Platz in die neue über
+  if (q.art === 'wechsel' && q.alt) drawFormUm(q.alt, k.x, k.y, poolC(q.alt, k.s), 0, NEUTRAL.c, (q.altTot ? 0.3 : 1) * (1 - t));
+  drawFormUm(p, k.x, k.y, c, 0, NEUTRAL.c, a * t);
 }
 // Jedes Feld liegt auf einer weißen Karte; freie Kästchen grau, gelegte in der Spielerfarbe
-const wackelX = pl => pl.shake > 0 && !ruhig() ? Math.sin(time * 70) * pl.shake * 14 : 0;
 function feldStempel(pl) {
   const F = L.feld[pl.i], C = F.c, k = C / CELL, rand = L.finger ? Math.min(12 * k, 5) : 12, setz = O.pl[pl.i].setz, weg = setz ? setz.maske : 0;
   let voll = 0, zu = 0;
@@ -1782,73 +1752,71 @@ function feldStempel(pl) {
   });
 }
 function drawBoard(pl) {
-  const H = O.pl[pl.i], F = L.feld[pl.i], C = F.c, sx = wackelX(pl), sy = H.stoss.x;
-  druck(feldStempel(pl), sx, Math.abs(sy) < 0.05 ? 0 : sy);
+  const H = O.pl[pl.i], F = L.feld[pl.i], C = F.c;
+  druck(feldStempel(pl));
   const s = H.setz;
   if (!s) return;
-  // eben gesetzt: rückt an den Platz, drückt sich ein und federt zurück
-  const r = Math.exp(-s.t / 0.05), z = ruhig() ? 1 : 1 + 0.14 * Math.exp(-s.t * 9) * Math.cos(s.t * 21);
-  ctx.save(); ctx.translate(F.x + s.mx * C + sx + s.dx * r, F.y + s.my * C + sy + s.dy * r); ctx.rotate(s.w * r); ctx.scale(z, z);
+  // eben gesetzt: rückt an den Platz
+  const r = Math.exp(-s.t / 0.05);
+  ctx.save(); ctx.translate(F.x + s.mx * C + s.dx * r, F.y + s.my * C + s.dy * r); ctx.rotate(s.w * r);
   for (let j = 0; j < G * G; j++) if (s.maske & (1 << j) && pl.board[j] === 1) drawPiece(EINS, (j % G - s.mx) * C, (((j / G) | 0) - s.my) * C, C, pl.color);
   ctx.restore();
 }
-// Vom Feld gefallene oder schrumpfende Kästchen
-function drawKrumen() {
-  for (const k of O.krumen) {
-    const u = clamp(k.t / (k.rieselt ? 0.6 : 0.24), 0, 1);
-    drawFormUm(EINS, k.x, k.y, k.c * (k.rieselt ? 1 - 0.35 * u : 1 - u), k.w, k.farbe, k.rieselt ? 1 - u * u : 1 - u);
-  }
-}
-// Kästchen, auf denen die Form nicht liegen darf: rot, gestrichelt
-function drawPasstNicht(p, x, y, C, alpha) {
+// Vom Feld genommene Kästchen blenden aus. oben: die des Siegers, sein Feld lag schon über dem Schleier
+function drawKrumen(oben) { for (const k of O.krumen) if (k.oben === oben) drawFormUm(EINS, k.x, k.y, k.c, 0, k.farbe, Math.max(0, 1 - k.t / 0.2)); }
+// Kästchen, auf denen die Form nicht liegen darf: rot, gestrichelt; blitz (1 … 0) leuchtet nach einem vergeblichen Setzen kurz auf
+function drawPasstNicht(p, x, y, C, alpha, blitz) {
   const k = C / CELL, a = ctx.globalAlpha;
   ctx.globalAlpha = a * alpha; ctx.beginPath();
   for (const [cx, cy] of p.cells) rrDazu(x + cx * C + 5 * k, y + cy * C + 5 * k, C - 10 * k, C - 10 * k, 12 * k);
-  ctx.fillStyle = `rgba(${TH.badRgb},0.16)`; ctx.fill();
-  ctx.setLineDash([7, 5]); ctx.lineWidth = 2.5; ctx.strokeStyle = BAD; ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = a;
+  ctx.fillStyle = `rgba(${TH.badRgb},${0.16 + 0.4 * blitz})`; ctx.fill();
+  ctx.setLineDash([7, 5]); ctx.lineWidth = 2.5; ctx.strokeStyle = BAD; ctx.stroke();
+  if (blitz > 0) { ctx.globalAlpha = a * alpha * blitz; ctx.strokeStyle = INK; ctx.stroke(); }   // sonst wäre Rot auf roten Kästchen nicht zu sehen
+  ctx.setLineDash([]); ctx.globalAlpha = a;
 }
 // Die Form in der Hand: auf dem Feld als Vorschau, unterwegs (Maus, Finger, Pool, geklaut) in voller Farbe
 function drawHand(pl) {
   if (state !== 'play') return;
   const H = O.pl[pl.i], F = L.feld[pl.i], C = F.c, k = C / CELL, zug = L.finger ? zugVon(pl) : null, kopfueber = L.kopfueber === pl.i;
   if (!H.da) return;
-  const p = pl.hand, passt = p && fitsAt(pl.board, p, pl.cx, pl.cy), sx = wackelX(pl) + schuettel(pl.fail, 0.3, 9 * Math.max(0.6, k));
+  // Der Bot rückt seine Form erst zurecht und setzt unterwegs nicht: kein Rot und keine Tönung an jeder Zwischenstelle
+  const p = pl.hand, passt = p && (!!pl.bot || fitsAt(pl.board, p, pl.cx, pl.cy));
   const lege = (x, y, c, winkel, alpha) => {
     if (alpha < 0.01) return;
     ctx.save(); ctx.translate(x, y); if (winkel) ctx.rotate(winkel);
-    if (passt) drawPiece(p, -p.w * c / 2, -p.h * c / 2, c, pl.color, alpha, true); else drawPasstNicht(p, -p.w * c / 2, -p.h * c / 2, c, alpha);
+    if (passt) drawPiece(p, -p.w * c / 2, -p.h * c / 2, c, pl.color, alpha, true); else drawPasstNicht(p, -p.w * c / 2, -p.h * c / 2, c, alpha, pl.fail / 0.3);
     ctx.restore();
   };
   if (zug) {
     const q = stueck(zug);
     if (!q) { zug.art = 'tot'; return; }   // geklaut
-    if (p) { lege(H.gx + sx, H.gy, C, 0, H.ga); if (p.stolen) drawGeklaut(pl, H.gx + sx, H.gy, C, kopfueber, H.ga); }
+    if (p) { lege(H.gx, H.gy, C, 0, H.ga); if (p.stolen) drawGeklaut(pl, H.gx, H.gy, C, kopfueber, H.ga); }
     const s = stempel('zug' + pl.i, nrVon(q) + pl.color, -q.w * C / 2 - 24, -q.h * C / 2 - 24, q.w * C + 48, q.h * C + 48, () => {
       ctx.save(); schatten('rgba(0,0,0,0.28)', 14, 6); drawPiece(q, -q.w * C / 2, -q.h * C / 2, C, pl.color); ctx.restore();
       drawPiece(q, -q.w * C / 2, -q.h * C / 2, C, pl.color);   // noch einmal ohne Schatten: der liegt sonst auch auf den Kästchen
     }), b = scale * dpr, z = H.c / C;
-    ctx.save(); ctx.translate(H.x, H.y); ctx.rotate(H.w + H.neig); ctx.scale(z / b, z / b); ctx.globalAlpha = 0.95 - 0.13 * H.ga;
+    ctx.save(); ctx.translate(H.x, H.y); ctx.rotate(H.w); ctx.scale(z / b, z / b); ctx.globalAlpha = 0.95 - 0.13 * H.ga;
     ctx.drawImage(s.cv, s.x - VX * dpr, s.y - VY * dpr); ctx.restore();
     return;
   }
   if (!p) {
     if (L.finger) return;
-    const a = (ruhig() ? 0.85 : 0.55 + 0.35 * Math.sin(time * 6)) * (H.setz ? Math.min(1, H.setz.t / 0.4) ** 2 : 1);   // erst wieder da, wenn die Form sitzt
-    rr(H.x + sx - C / 2 + 5, H.y - C / 2 + 5, C - 10, C - 10, 12);
+    const a = 0.75 * (H.setz ? (H.setz.t / 0.3) ** 2 : 1);   // erst wieder da, wenn die Form sitzt
+    rr(H.x - C / 2 + 5, H.y - C / 2 + 5, C - 10, C - 10, 12);
     ctx.setLineDash([7, 6]); ctx.lineWidth = 2.5; ctx.strokeStyle = `rgba(${pl.rgb},${a})`; ctx.stroke(); ctx.setLineDash([]);
     return;
   }
   // Wo die Form liegt, gilt sofort: solange sie noch dorthin gleitet, sind ihre Kästchen schon getönt
   const zx = F.x + pl.cx * C, zy = F.y + pl.cy * C, fern = Math.min(1, Math.hypot(H.x - zx - p.w * C / 2, H.y - zy - p.h * C / 2) / C * 1.5);
   const amZeiger = drag && drag.pl === pl && !(hover && hover.kind === 'board' && hover.side === pl.i);
-  if (fern > 0.08 && !amZeiger) {
-    ctx.beginPath(); for (const [cx, cy] of p.cells) rrDazu(zx + sx + cx * C + 3 * k, zy + cy * C + 3 * k, C - 6 * k, C - 6 * k, C * 0.14);
+  if (fern > 0.08 && !amZeiger && !pl.bot) {
+    ctx.beginPath(); for (const [cx, cy] of p.cells) rrDazu(zx + cx * C + 3 * k, zy + cy * C + 3 * k, C - 6 * k, C - 6 * k, C * 0.14);
     ctx.fillStyle = `rgba(${passt ? pl.rgb : TH.badRgb},${0.2 * fern})`; ctx.fill();
   }
-  const y = H.y + H.stoss.x, winkel = H.w + H.neig;
-  lege(H.x + sx, y, H.c, winkel, 1 - H.fest);
-  if (H.fest > 0.01) drawFormUm(p, H.x + sx, y, H.c, winkel, pl.color, 0.9 * H.fest);
-  if (p.stolen && !amZeiger) drawGeklaut(pl, H.x + sx, y, C, kopfueber, 1 - H.fest);
+  const y = H.y, winkel = H.w;
+  lege(H.x, y, H.c, winkel, 1 - H.fest);
+  if (H.fest > 0.01) drawFormUm(p, H.x, y, H.c, winkel, pl.color, 0.9 * H.fest);
+  if (p.stolen && !amZeiger) drawGeklaut(pl, H.x, y, C, kopfueber, 1 - H.fest);
 }
 // geklaute Form: kleine Kapsel in der Spielerfarbe über der Form (x, y: ihre Mitte)
 function drawGeklaut(pl, x, y, C, kopfueber, alpha) {
@@ -1897,18 +1865,13 @@ function drawKlauFinger(pl) {
     if (!bereit) rahmen(q, pl.i, w => fuellung(0, 24, Math.min(w, 140 * L.u), 5, H.klau, pl.color));
     return;
   }
-  // kräftig und pulsierend, sobald der Gegner etwas in der Hand hat: dann gibt es etwas zu klauen
-  const lohnt = bereit && state === 'play' && !!players[1 - pl.i].hand;
-  const knopfStempel = (name, voll) => stempel(name + pl.i, bereit + pl.color, q.x, q.y, q.w, q.h, () => rahmen(q, pl.i, (w, h) => {
-    rr(0, 0, w, h, Math.min(h / 2, 24)); ctx.globalAlpha = bereit && !voll ? 0.5 : 1; ctx.fillStyle = bereit ? pl.color : TH.fuell3; ctx.fill(); ctx.globalAlpha = 1;
-    text('Klauen', w / 2, h / 2 + (bereit ? 1 : -6), groesse(15), voll ? schriftAuf(pl.color) : bereit ? INK : TEXT2, UI, 'center', 600);
+  const st = stempel('klauK' + pl.i, bereit + pl.color, q.x, q.y, q.w, q.h, () => rahmen(q, pl.i, (w, h) => {
+    rr(0, 0, w, h, Math.min(h / 2, 24)); ctx.fillStyle = bereit ? pl.color : TH.fuell3; ctx.fill();
+    text('Klauen', w / 2, h / 2 + (bereit ? 1 : -6), groesse(15), bereit ? schriftAuf(pl.color) : TEXT2, UI, 'center', 600);
     if (!bereit) bahn(16, h / 2 + 8, w - 32, 5);
   }));
-  const z = bereit && H.bereit < 0.35 ? 0.9 + 0.1 * outBack(H.bereit / 0.35) : 1, dx = schuettel(H.nein, 0.3, 6), mx = q.x + q.w / 2, my = q.y + q.h / 2;
-  if (!bereit) { druck(knopfStempel('klauB', false), dx); rahmen(q, pl.i, (w, h) => fuellung(16 + dx, h / 2 + 8, w - 32, 5, H.klau, pl.color)); return; }
-  const puls = !lohnt || ruhig() ? 1 : 0.88 + 0.12 * Math.sin(time * 6);
-  if (H.lohnt < 0.99) druck(knopfStempel('klauA', false), dx, 0, 1 - H.lohnt, z, mx, my);
-  if (H.lohnt > 0.01) druck(knopfStempel('klauV', true), dx, 0, H.lohnt * puls, z, mx, my);
+  druck(st, 0, 0, blass(H.nein) * (bereit ? Math.min(1, 0.3 + H.bereit * 5) : 1));
+  if (!bereit) rahmen(q, pl.i, (w, h) => fuellung(16, h / 2 + 8, w - 32, 5, H.klau, pl.color));
 }
 // Drehen: weiße Karte mit der Form in der Hand; ohne Form ein grauer Drehpfeil
 function drawHandFinger(pl) {
@@ -1932,7 +1895,7 @@ function drawHandFinger(pl) {
     });
   }));
   // die Form so zeigen, wie sie auf dem Feld liegt (auch für den, der gegenüber sitzt); sie dreht sich mit
-  if (p) { const c = Math.min(bw / p.w, bh / p.h, 15 * L.u), um = L.kopfueber === pl.i; drawFormUm(p, um ? q.x + w - mx : q.x + mx, um ? q.y + h - my : q.y + my, c, O.pl[pl.i].bogen ? 0 : O.pl[pl.i].w, pl.color); }
+  if (p) { const c = Math.min(bw / p.w, bh / p.h, 15 * L.u), um = L.kopfueber === pl.i; drawFormUm(p, um ? q.x + w - mx : q.x + mx, um ? q.y + h - my : q.y + my, c, O.pl[pl.i].flug ? 0 : O.pl[pl.i].w, pl.color); }
 }
 // Formen an den Fingern, die noch niemandem gehören: grau und so groß wie im Pool
 function drawFingerFormen() {
@@ -1977,11 +1940,11 @@ function ziffer(n) {
   return stempel('ziffer' + n, '', x - 120, y - 60, 240, 120, () => text(n > 0 ? String(n) : 'Los!', x, y + 4, 76, n > 0 ? INK : TH.blau, UI, 'center', 700));
 }
 function drawZaehlen() {
-  const n = Math.ceil(stateT / 0.8), [x, y] = kapselMitte(), still = ruhig(), alter = still ? 9 : n > 0 ? 0.8 * n - stateT : 9;
-  druck(kapselStempel(n <= 0), 0, 0, 1, n === 3 && alter < 0.3 ? 0.8 + 0.2 * outBack(alter / 0.3) : 1, x, y);
-  // die alte Ziffer weicht zurück, die neue setzt sich von vorn auf ihren Platz
-  if (n > 0 && n < 3 && alter < 0.1) druck(ziffer(n + 1), 0, 0, 1 - alter / 0.1, 1 - 0.4 * alter / 0.1, x, y);
-  druck(ziffer(n), 0, 0, clamp((alter - 0.04) / 0.12, 0, 1), alter < 0.32 ? 1 + 0.55 * (1 - outBack(alter / 0.32)) : 1, x, y);
+  const n = Math.ceil(stateT / 0.8), [x, y] = kapselMitte(), still = ruhig(), alter = still || n <= 0 ? 9 : 0.8 * n - stateT;
+  druck(kapselStempel(n <= 0));
+  // die alte Ziffer blendet aus, die neue ein
+  if (n > 0 && n < 3 && alter < 0.1) druck(ziffer(n + 1), 0, 0, 1 - alter / 0.1);
+  druck(ziffer(n), 0, 0, n === 3 ? 1 : clamp((alter - 0.04) / 0.12, 0, 1));
   druck(stempel('zaehltext', round + '|' + arenaIdx, x - 220, y - 180, 440, 360, () => {
     if (arenaIdx >= 0) text(`Runde ${round} · ${ARENAS[arenaIdx].name}`, L.mx, L.my + 90, 17, TEXT2, UI, 'center', 500);
     if (L.finger) for (const um of L.kopfueber >= 0 ? [false, true] : [false]) herum(x, y, um, () => {
@@ -2004,39 +1967,19 @@ function drawBlatt() {
       text(line, x, y - h / 2 + 122, 34, INK, UI, 'center', 700);
       // Stand: links Spieler 1, rechts Spieler 2, jeweils in seiner Farbe
       text(' : ', x, y - h / 2 + 180, 30, TEXT2, MONO, 'center', 600);
-      O.blattT = ctx.measureText(' : ').width;
-      text(String(players[0].wins), x - O.blattT / 2, y - h / 2 + 180, 30, players[0].color, MONO, 'right', 600);
-      text(String(players[1].wins), x + O.blattT / 2, y - h / 2 + 180, 30, players[1].color, MONO, 'left', 600);
+      const t = ctx.measureText(' : ').width;
+      text(String(players[0].wins), x - t / 2, y - h / 2 + 180, 30, players[0].color, MONO, 'right', 600);
+      text(String(players[1].wins), x + t / 2, y - h / 2 + 180, 30, players[1].color, MONO, 'left', 600);
     });
   }
   if (!s || an <= 0) return;
-  const passt = L.finger ? Math.min(1, (innerWidth - 24) / (O.blattW || 460), (innerHeight - 24) / h) : 1, z = passt * (0.9 + 0.1 * (an < 1 ? outBack(an) : 1));
-  druck(s, 0, 0, Math.min(1, an * 1.6), z, x, y);
-  // der neue Punkt des Siegers hallt kurz nach
-  const u = (O.sieg - 0.3) / 0.5;
-  if (winner && u > 0 && u < 1) {
-    ctx.save(); ctx.translate(x + (winner.i ? 1 : -1) * (O.blattT / 2 + 9) * z, y + (180 - h / 2) * z); ctx.scale(z * (1 + u), z * (1 + u)); ctx.globalAlpha = 0.5 * (1 - u) * an;
-    text(String(winner.wins), 0, 0, 30, winner.color, MONO, 'center', 600); ctx.restore();
-  }
+  const passt = L.finger ? Math.min(1, (innerWidth - 24) / (O.blattW || 460), (innerHeight - 24) / h) : 1;
+  druck(s, 0, 0, an, passt, x, y);
 }
-// Rundenende: das fertige Feld liegt über dem Schleier, eine Welle läuft schräg durch seine Kästchen, der neue Punkt ploppt
+// Rundenende: das fertige Feld liegt über dem Schleier
 function drawSieg() {
-  const pl = winner, H = O.pl[pl.i], F = L.feld[pl.i], C = F.c, deck = Math.min(1, O.schleier / 0.7);
-  druck(feldStempel(pl), 0, H.stoss.x, deck);
-  if (H.setz) drawBoard(pl);
-  if (O.sieg < 1.3) for (let j = 0; j < G * G; j++) {
-    const x = j % G, y = (j / G) | 0, u = (O.sieg - 0.06 - (x + y) * 0.075) / 0.42;
-    if (u <= 0 || u >= 1 || pl.board[j] !== 1) continue;
-    const g = Math.sin(u * Math.PI);
-    drawFormUm(EINS, F.x + (x + 0.5) * C, F.y + (y + 0.5) * C, C * (1 + 0.1 * g), 0, pl.color, 1); drawFormUm(EINS, F.x + (x + 0.5) * C, F.y + (y + 0.5) * C, C * (1 + 0.1 * g), 0, '#FFFFFF', 0.55 * g);
-  }
-  if (H.punkt < 0.7) {
-    const [x, y, r] = rundenPunkt(pl, pl.wins - 1), u = H.punkt / 0.7, male = () => {
-      ctx.globalAlpha = 1 - u; ctx.beginPath(); ctx.arc(x, y, r * (1 + 2.4 * outCubic(u)), 0, Math.PI * 2); ctx.lineWidth = 2; ctx.strokeStyle = pl.color; ctx.stroke();
-      ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(x, y, r * (1 + 0.8 * Math.exp(-u * 4) * Math.cos(u * 14)), 0, Math.PI * 2); ctx.fillStyle = pl.color; ctx.fill();
-    };
-    if (L.finger) rahmen(L.kopf[pl.i], pl.i, male); else male();
-  }
+  druck(feldStempel(winner), 0, 0, Math.min(1, O.schleier / 0.7));
+  if (O.pl[winner.i].setz) drawBoard(winner);
 }
 function drawOverlay() {
   if (isClient() && !net.gotSnap) {
@@ -2052,9 +1995,9 @@ function drawOverlay() {
   if (O.schleier > 0.004) { const v = view(); ctx.fillStyle = `rgba(${TH.veil},${O.schleier.toFixed(3)})`; ctx.fillRect(v.x, v.y, v.w, v.h); }
   const ende = (state === 'roundEnd' || state === 'matchEnd') && winner;
   if (ende) drawSieg();
-  if (state === 'count') { drawKrumen(); drawZaehlen(); }   // das alte Feld schrumpft über dem Schleier weg, sonst verblasste es auf einen Schlag
-  // „Los!“ verfliegt, während schon gespielt wird
-  if (O.los > 0 && state === 'play') { const u = 1 - O.los / 0.45, [x, y] = kapselMitte(), a = 1 - u * u, z = 1 + 0.25 * outCubic(u); druck(kapselStempel(true), 0, 0, a, z, x, y); druck(ziffer(0), 0, 0, a, z, x, y); }
+  if (state === 'count') { drawKrumen(true); drawZaehlen(); }   // das Feld des Siegers blendet über dem Schleier aus, sonst verblasste es auf einen Schlag
+  // „Los!“ blendet aus, während schon gespielt wird
+  if (O.los > 0 && state === 'play') { const u = 1 - O.los / 0.45, a = 1 - u * u; druck(kapselStempel(true), 0, 0, a); druck(ziffer(0), 0, 0, a); }
   if (ende || O.blatt > 0) drawBlatt();
 }
 function draw() {
@@ -2068,10 +2011,7 @@ function draw() {
   drawPool();
   drawPoolTimer();
   for (const pl of players) { drawBoard(pl); drawLeer(pl); if (L.finger) drawHandFinger(pl); }
-  if (state !== 'count') drawKrumen();
-  // kleine Quadrate beim Setzen (bei weniger Bewegung und auf schwachen Geräten weggelassen)
-  if (!ruhig() && Apfel.guete.stufe < 2) for (const p of particles) { ctx.globalAlpha = p.life / p.max; rr(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s, p.s * 0.25); ctx.fillStyle = p.c; ctx.fill(); }
-  ctx.globalAlpha = 1;
+  drawKrumen(false);
   if (L.finger) drawFingerFormen();
   for (const pl of players) drawHand(pl);
   // „Geklaut!“ und „Geleert“ auf einer Glas-Kapsel, damit sie auch über den Feldern lesbar bleiben
@@ -2082,7 +2022,7 @@ function draw() {
       ctx.font = `700 ${s}px ${UI}`;
       const w = ctx.measureText(f.text).width + s * 44 / 26;
       herum(0, 0, um, () => { Apfel.glas(ctx, -w / 2, -s, w, s * 2, s, { dunkel: themeName === 'dark' }); text(f.text, 0, 1, s, f.c, UI, 'center', 700); });
-    }), f.x, f.y, Math.min(1, f.t * 2), ruhig() || f.alter > 0.25 ? 1 : 0.7 + 0.3 * outBack(f.alter / 0.25));
+    }), f.x, f.y, Math.min(1, f.t * 2, f.alter / 0.12));
   }
   drawOverlay();
 }
@@ -2200,7 +2140,7 @@ function joinGame(patient) {
       me.connected = true; wireConn(c);
       if (PF) netSend({ t: 'pf', p: PF.sitz(code) || PF.laden() });   // Name und Farbe an den Gastgeber
       enterOnlineGame();
-      players = []; pool = []; arenaIdx = -1; round = 1; winner = null; particles = []; floats = []; O = optikNeu();
+      players = []; pool = []; arenaIdx = -1; round = 1; winner = null; floats = []; O = optikNeu();
       mode = 'online'; state = 'count'; stateT = 0;
     });
   });
@@ -2256,7 +2196,7 @@ function applySnap(m) {
   if (pool.length !== POOL_N) pool = newPool();
   const ar = clamp(m.ar | 0, 0, ARENAS.length - 1);
   const fresh = m.rd !== round || ar !== arenaIdx || (m.st === 'count' && state !== 'count');
-  if (fresh) { particles = []; floats = []; held.clear(); fingerAus(); }
+  if (fresh) { floats = []; held.clear(); fingerAus(); }
   const poolAlt = pool.map(s => s.p);
   demoOn = !!m.dm;
   state = m.st; stateT = +m.T || 0; poolT = +m.pt || 0; round = m.rd | 0; arenaIdx = ar;
@@ -2269,7 +2209,7 @@ function applySnap(m) {
     let gesetzt = 0;
     for (let j = 0; j < G * G; j++) {
       const v = b[j] === '.' ? -1 : b[j] === '1' ? 1 : 0;
-      if (!fresh && p.board[j] === 0 && v === 1) { gesetzt |= 1 << j; cellFx(p, j % G, (j / G) | 0); }
+      if (!fresh && p.board[j] === 0 && v === 1) gesetzt |= 1 << j;
       p.board[j] = v;
     }
     if (gesetzt) optikSetzen(p, gesetzt);
@@ -2335,12 +2275,9 @@ const menu = $('menu');
 function showMenu() {
   state = 'menu'; held.clear(); drag = null; fingerAus(); pauseAuf = false; O = optikNeu();
   if (menu.hidden && !ruhig()) menu.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });   // blendet über das stehende Spiel
-  menuAuftritt();
   menu.hidden = false; $('lobby').hidden = true; $('menuMain').hidden = false;
   if (document.activeElement) document.activeElement.blur();
 }
-// Kacheln und Listen treten nacheinander auf, beim ersten Öffnen und nach jedem Spiel
-function menuAuftritt() { requestAnimationFrame(() => { if (!menu.hidden && $('lobby').hidden) Apfel.auftritt($('menuMain').querySelectorAll('.a-titel,.lead,.plan-step,.plan-tile,.fk-spalten .a-kopf,.fk-spalten .a-liste,.fk-spalten .a-gruppe'), { abstand: 40 }); }); }
 function begin(m) {
   initAudio(); if (document.activeElement) document.activeElement.blur();
   $('menuStatus').textContent = '';
@@ -2396,17 +2333,12 @@ function endeZeigen() {
   weg.className = 'a-zeile ' + (net ? 'rot' : 'nav');
   weg.innerHTML = (net ? 'Spiel verlassen' : 'Zum Menü') + ' <kbd>Esc</kbd>';
 }
-// Beim Aufgehen kommen die Zeilen nacheinander, der Pokal hüpft
-function endeAuftritt() {
-  Apfel.auftritt($('ende').querySelectorAll('.fk-stand .a-zeile,#btnNochmal,.wege'), { start: 140, abstand: 60, weg: 10 });
-  setTimeout(() => { if (endeAuf) Apfel.huepf($('endeStand').querySelector('.a-symbol'), 0.5); }, 520);
-}
 function syncUi() {
   const auf = state === 'matchEnd' && stateT <= 1.6 && !!winner && players.length === 2 && menu.hidden;
   const key = auf ? [winner.i, players[0].wins, players[1].wins, players[0].name, players[1].name, players[0].color, players[1].color,
     !!(net && net.connected && !net.toLobby), !!net].join('|') : '';
   if (key !== endeSchluessel) { endeSchluessel = key; if (auf) endeZeigen(); }
-  if (auf !== endeAuf) { endeAuf = auf; $('ende').hidden = !auf; if (auf) { endeT = performance.now(); endeAuftritt(); } }
+  if (auf !== endeAuf) { endeAuf = auf; $('ende').hidden = !auf; if (auf) endeT = performance.now(); }
   if (pauseAuf && !imSpiel()) pauseAuf = false;
   if ($('pause').hidden === pauseAuf) $('pause').hidden = !pauseAuf;
   const tippen = L.finger && !pauseAuf && imSpiel() && state !== 'count';   // beim Zählen liegt dort die Ansage
@@ -2452,7 +2384,6 @@ function frame(now) {
   if (state !== 'menu' && Apfel.guete.melde(now - vorBild) !== stufe) { stufe = Apfel.guete.stufe; neueAufloesung(); }
   step(now, true); syncUi();
 }
-menuAuftritt();
 requestAnimationFrame(frame);
 // Host-Tab im Hintergrund: weiterrechnen, damit das Spiel für den Gast nicht einfriert
 setInterval(() => { if (document.hidden && net && net.role === 'host' && net.connected) step(performance.now(), false); }, 100);
