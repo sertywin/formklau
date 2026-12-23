@@ -291,10 +291,17 @@ let ctx = cv.getContext('2d', { alpha: false });   // zeigt beim Füllen eines S
 const STEMPEL = new Map();
 let stempelOffen = false, stempelZeit = 0, menueBis = -1e9;   // menueBis: so lange war zuletzt das Menü zu sehen
 let scale = 1, dpr = 1;
+// Steht das Bild (Menü davor, Pause, Ende), ruht auch die Schleife. weck() lässt sie mindestens 2,5 Sekunden weiterlaufen.
+let wach = 0, ruhe = 0;
+function weck() {
+  wach = performance.now() + 2500;
+  if (ruhe) { clearTimeout(ruhe); ruhe = 0; last = vorBild = performance.now(); if (state === 'menu') menueBis = vorBild; requestAnimationFrame(frame); }
+}
 // VX/VY: Versatz des 16:9-Spielfelds im Fenster (CSS-Pixel). Die Fläche daneben ist Teil des Blatts, keine schwarzen Ränder.
 let VX = 0, VY = 0;
 const pixel = () => Math.min(window.devicePixelRatio || 1, [9, 1.5, 1][Apfel.guete.stufe]);   // kommt das Gerät nicht nach (Apfel.guete), mit weniger Pixeln
 function resize() {
+  weck();
   dpr = pixel();
   L = fingerLage ? lageFinger(innerWidth, innerHeight, raender(), zuZweit(), Math.max(0, myIdx())) : LAGE_MAUS;
   // Mit dem Finger liegt alles gleich in Bildschirmpixeln, sonst im gestreckten 16:9-Feld
@@ -362,7 +369,7 @@ function applyTheme(name) {
   themeName = name === 'dark' ? 'dark' : 'light'; TH = THEMES[themeName];
   ({ bg: BG, flaeche: FLAECHE, label: INK, label2: TEXT2, grau: MUTED, trenner: LINE, rot: BAD, neutral: NEUTRAL, p: COLORS } = TH);
   document.documentElement.dataset.theme = themeName;
-  STEMPEL.clear();
+  STEMPEL.clear(); weck();
   if (!old || old === TH) return;
   // laufendes Spiel umfärben: Spieler, Partikel, Schriftzüge
   const map = new Map(), oldName = old === THEMES.dark ? 'dark' : 'light';
@@ -660,7 +667,7 @@ function lageFinger(w, h, r, zwei, ich) {
 // tippt und der andere Tasten nutzt. Die Maus stellt sofort um (mausDran).
 // jedesBild: Fenstergröße nur nach einem resize neu lesen, sonst rechnet der Browser dafür in jedem Bild das Layout nach
 let fenster = null;
-addEventListener('resize', () => { fenster = null; });
+addEventListener('resize', () => { fenster = null; weck(); });
 function lageSync(jedesBild) {
   if (Finger.aktiv()) fingerLage = true;
   else if (fingerLage && state !== 'play' && !finger.size && performance.now() - fingerT > 1000) fingerLage = false;
@@ -2395,8 +2402,16 @@ function step(now, drawIt) {
   // Das Menü deckt die Spielfläche ganz zu: dort muss niemand zeichnen
   if (state === 'menu') { menueBis = performance.now(); lageSync(true); } else draw();
 }
+// Hinter Pause und Ende bewegt sich nichts mehr (Ansagen und Schleier laufen in der Wachzeit aus)
+const steht = () => state === 'menu' || pausiert() || state === 'matchEnd' && endeAuf;
+// Eingaben und das Auf- und Zugehen des Menüs wecken sofort; sonst sieht die ruhende Schleife viermal je Sekunde nach
+for (const e of ['pointerdown', 'pointerup', 'keydown', 'click']) addEventListener(e, weck, true);
+document.addEventListener('visibilitychange', weck); cv.addEventListener('contextrestored', weck);
+new MutationObserver(weck).observe(menu, { attributes: true, attributeFilter: ['hidden'] });
 function frame(now) {
-  requestAnimationFrame(frame);
+  if (!(net && net.connected)) { if (!steht()) wach = Math.max(wach, now + 2500); }
+  if (now > wach && !(net && net.connected)) ruhe = setTimeout(() => { ruhe = 0; requestAnimationFrame(frame); }, 250);
+  else requestAnimationFrame(frame);
   if (state !== 'menu' && Apfel.guete.melde(now - vorBild) !== stufe) { stufe = Apfel.guete.stufe; neueAufloesung(); }
   step(now, true); syncUi();
 }
