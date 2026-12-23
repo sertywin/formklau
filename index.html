@@ -85,7 +85,7 @@
 
   /* Ruhig: die farbigen Ringe an „Alle Spiele“ und Los stehen still, Blätter blenden an ihrem Platz ein
      (der eigene Name fk-ein hält auch das Wachsen aus dem Knopf in apfel.js ab) */
-  .a-zurueck::before,:root:root .a-los .plan-go:not(.zweit)::before{animation:none}
+  .a-ring,.a-zurueck::before,:root:root .a-los .plan-go:not(.zweit)::before{animation:none}
   @media (prefers-reduced-motion:no-preference){.card.a-sheet{animation-name:fk-ein}}
   @keyframes fk-ein{from{opacity:0}}
 
