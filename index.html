@@ -187,7 +187,7 @@
 <div id="menu">
   <div id="menuMain">
     <h1 class="a-titel">Formklau</h1>
-    <p class="lead a-sub">Fülle dein 4×4-Feld als Erster. Beide bedienen sich aus <b>demselben Pool</b> in der Mitte, und mit <b>Klauen</b> nimmst du dem anderen die Form direkt aus der Hand.</p>
+    <p class="lead a-sub">Fülle dein Feld als Erster. Beide bedienen sich aus <b>demselben Pool</b> in der Mitte, und mit <b>Klauen</b> nimmst du dem anderen die Form direkt aus der Hand.</p>
     <p id="menuStatus" role="status" aria-live="polite"></p>
     <div id="planWer"></div>
     <div class="fk-spalten">
@@ -195,7 +195,7 @@
         <h3 class="a-kopf">So geht’s</h3>
         <ul class="how a-liste">
           <li class="a-zeile"><span class="fk-sym" style="--f:var(--a-blau)"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="1.8"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="1.8"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="1.8"/><rect x="13" y="13" width="7.5" height="7.5" rx="1.8" opacity=".45"/></g></svg></span>
-            <span>Fülle dein 4×4-Feld als Erster mit Quadrat, Linie, L und T.</span></li>
+            <span>Fülle dein Feld als Erster mit Quadrat, Linie, L und T. In Runde 1 ist es 4×4 groß, danach jedes Mal anders.</span></li>
           <li class="a-zeile"><span class="fk-sym" style="--f:var(--a-orange)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3.6c1.9 0 3 .8 4.1 2.6l2.6 4.8c1 1.8 2.2 2.6 4.1 2.6H20M3 17h3.6c1.3 0 2.2-.4 3-1.2M14.3 8.2c.8-.8 1.7-1.2 3-1.2H20M17.6 4.4 20.2 7l-2.6 2.6M17.6 14.4l2.6 2.6-2.6 2.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
             <span>Beide nehmen aus demselben Pool in der Mitte. Alle vier Sekunden wird er neu gemischt.</span></li>
           <li class="a-zeile"><span class="fk-sym" style="--f:var(--a-rot)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="12.5" y="3" width="8.5" height="8.5" rx="2" fill="currentColor"/><path d="M15.5 14.5v.5a5 5 0 0 1-5 5H5M8 17 5 20l3 3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 -2)"/></svg></span>
@@ -392,9 +392,15 @@ const STEAL_START = 2;     // s bis zum ersten Klauen pro Runde
 const POOL_REFRESH = 4;   // s bis der ganze Pool neu gemischt wird
 const WINS_NEEDED = 3;
 
-// '#' = freies Kästchen, '.' = gesperrt. Zurzeit nur das volle 4×4-Feld.
+// '#' = freies Kästchen, '.' = gesperrt. Runde 1 ist immer das volle Feld (Platz 0), danach wechseln die anderen (startRound).
+// Jedes Feld muss mit Quadrat, Linie, L und T aufgehen. tipp: steht beim Zählen, wo eine Form nicht weiterhilft:
+// Im Winkel passt das T zwar hinein, danach geht der Rest aber nie auf; in den Ring passen T und Quadrat gar nicht.
 const ARENAS = [
   { name: '4×4', rows: ['####', '####', '####', '####'] },
+  { name: 'Breit', rows: ['....', '####', '####', '####'] },
+  { name: 'Winkel', rows: ['##..', '##..', '####', '####'], tipp: 'Ohne T, sonst geht es nicht auf' },
+  { name: 'Ring', rows: ['####', '#..#', '#..#', '####'], tipp: 'Hier passen nur Linie und L' },
+  { name: 'Zacke', rows: ['.#..', '###.', '####', '####'] },
 ];
 
 const BOARD_Y = 196;
@@ -755,7 +761,8 @@ function startMatch(m) {
   startRound();
 }
 function startRound() {
-  let a; do { a = rand(ARENAS.length); } while (ARENAS.length > 1 && a === arenaIdx);
+  let a = 0;   // zum Reinkommen das volle Feld, danach nie zweimal hintereinander dasselbe
+  if (round > 1) do { a = 1 + rand(ARENAS.length - 1); } while (a === arenaIdx);
   arenaIdx = a;
   const rows = ARENAS[a].rows;
   for (const pl of players) {
@@ -1434,7 +1441,7 @@ function optikSchritt(dt) {
     // Was vom Feld verschwindet („Feld leeren“, neue Runde), blendet an seinem Platz aus
     for (let j = 0; j < G * G; j++) {
       const v = pl.board[j];
-      if (H.brett[j] === 1 && v === 0 && !frisch) O.krumen.push({ x: F.x + (j % G + 0.5) * F.c, y: F.y + (((j / G) | 0) + 0.5) * F.c, c: F.c, farbe: H.ref ? H.ref.color : pl.color, t: 0, oben: geben && pl.i === O.sieger });
+      if (H.brett[j] === 1 && v !== 1 && !frisch) O.krumen.push({ x: F.x + (j % G + 0.5) * F.c, y: F.y + (((j / G) | 0) + 0.5) * F.c, c: F.c, farbe: H.ref ? H.ref.color : pl.color, t: 0, oben: geben && pl.i === O.sieger });
       H.brett[j] = v;
     }
     const fort = pl.open ? pl.filled / pl.open : 0, bereit = pl.stealCd <= 0, klau = clamp(1 - pl.stealCd / STEAL_CD, 0, 1);
@@ -1907,7 +1914,8 @@ function drawFingerFormen() {
     drawFormUm(p, q.wx, q.wy, k.s * 0.22, 0, NEUTRAL.c);
   }
 }
-// Beim Zählen vor der Runde: in zwei kurzen Zeilen, wie es mit dem Finger geht
+// Beim Zählen vor der Runde: in zwei kurzen Zeilen, wie es mit dem Finger geht. Hat das Feld einen Tipp, steht der
+// stattdessen dort: Beides passt auf kleinen Handys nicht, und in Runde 1 kam die Hilfe schon
 const FINGER_HILFE = ['Formen auf dein Feld ziehen', 'Drehen: Knopf oder zweiter Finger'];
 function winLine(big) {
   const du = winner.name === 'Du';
@@ -1946,9 +1954,15 @@ function drawZaehlen() {
   if (n > 0 && n < 3 && alter < 0.1) druck(ziffer(n + 1), 0, 0, 1 - alter / 0.1);
   druck(ziffer(n), 0, 0, n === 3 ? 1 : clamp((alter - 0.04) / 0.12, 0, 1));
   druck(stempel('zaehltext', round + '|' + arenaIdx, x - 220, y - 180, 440, 360, () => {
+    const tipp = arenaIdx >= 0 && ARENAS[arenaIdx].tipp;
     if (arenaIdx >= 0) text(`Runde ${round} · ${ARENAS[arenaIdx].name}`, L.mx, L.my + 90, 17, TEXT2, UI, 'center', 500);
-    if (L.finger) for (const um of L.kopfueber >= 0 ? [false, true] : [false]) herum(x, y, um, () => {
-      FINGER_HILFE.forEach((z, i) => text(z, 0, 130 + i * 20, 14, INK, UI, 'center', 500));
+    for (const um of L.kopfueber >= 0 ? [false, true] : [false]) herum(x, y, um, () => {
+      if (tipp) {   // auf einer Glas-Kapsel, damit er auch über den Formen im Pool lesbar bleibt
+        ctx.font = '600 16px ' + UI;
+        const w = ctx.measureText(tipp).width + 32;
+        Apfel.glas(ctx, -w / 2, 117, w, 34, 17, { dunkel: themeName === 'dark' });
+        text(tipp, 0, 135, 16, INK, UI, 'center', 600);
+      } else if (L.finger) FINGER_HILFE.forEach((z, i) => text(z, 0, 130 + i * 20, 14, INK, UI, 'center', 500));
     });
   }));
 }
