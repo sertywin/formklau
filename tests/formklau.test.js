@@ -423,6 +423,16 @@ test('Stempel: gröber zeichnen mitten im Spiel lässt nie ein Feld fehlen; neue
     const k = G(`STEMPEL.get('kopf0').key`); G(`players[0].farbe = 'blau'; bilder(16)`); ok(G(`STEMPEL.get('kopf0').key`) !== k, 'Kopf behält das alte Bild');
   } finally { G(`Apfel.guete.stufe = 0; delete window.devicePixelRatio; resize()`); }
 }));
+test('Schleife ruht im stillen Menü und wacht bei einer Taste sofort auf', async () => {
+  const warte = ms => new Promise(r => setTimeout(r, ms)), zahl = async ms => { G(`__n = 0`); await warte(ms); return G(`__n`); };
+  G(`net = null; state = 'menu'; window.__n = 0; window.__step = step; step = (...a) => { __n++; return __step(...a); }`);
+  try {
+    await warte(300); G(`wach = 0`); await warte(300);   // das Einblenden des Menüs weckt selbst noch einmal
+    const still = await zahl(800); ok(still > 0 && still <= 5, 'in 0,8 s ruhend: ' + still);
+    G(`dispatchEvent(new KeyboardEvent('keydown', { key: 'F13', code: 'F13' }))`); const wach = await zahl(400); ok(wach > still * 2, 'nach der Taste: ' + wach);
+    G(`net = { connected: true }; wach = 0`); const online = await zahl(400); ok(online > still * 2, 'mit Freund: ' + online);
+  } finally { G(`net = null; step = __step`); }
+});
 test('aufräumen', () => { G(`net = null; state = 'menu'`); speicherLeeren(); });
 test('Formklau: Menü liegt auf dem Grund mit den Farbflächen', () => {
   ok(G(`getComputedStyle(document.getElementById('menu')).backgroundImage.includes('radial-gradient')`), 'Menü ohne Farbflächen');
